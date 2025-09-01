@@ -10,7 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Calendar, Clock, PlusCircle, Scissors, Store } from "lucide-react";
+import { Calendar, Clock, PlusCircle, Scissors, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 
 type Appointment = {
@@ -119,11 +119,14 @@ const Index = () => {
                   <ul className="space-y-4">
                     {upcomingAppointments.map(app => (
                       <li key={app.id} className="p-4 border rounded-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-grow">
-                          <div className="flex items-center gap-2"><Store className="h-4 w-4 text-gray-500" /><p>{app.salons?.name}</p></div>
-                          <div className="flex items-center gap-2"><Scissors className="h-4 w-4 text-gray-500" /><p>{app.services?.name}</p></div>
-                          <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
-                          <div className="flex items-center gap-2"><Clock className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "HH:mm")}</p></div>
+                        <div className="flex-grow space-y-1">
+                          <p className="font-semibold">{app.services?.name}</p>
+                          <div className="flex items-center gap-2 text-sm text-gray-500"><Store className="h-4 w-4" /><p>chez {app.salons?.name}</p></div>
+                          <div className="flex items-center gap-2 text-sm text-gray-500"><User className="h-4 w-4" /><p>avec {app.staff_members?.name}</p></div>
+                          <div className="flex items-center gap-4 text-sm text-gray-600 pt-1">
+                              <div className="flex items-center gap-2"><Calendar className="h-4 w-4" /><p>{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
+                              <div className="flex items-center gap-2"><Clock className="h-4 w-4" /><p>{format(new Date(app.appointment_time), "HH:mm")}</p></div>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 self-end sm:self-center">
                           <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
@@ -153,12 +156,13 @@ const Index = () => {
                 pastAppointments.length > 0 ? (
                   <ul className="space-y-3">
                     {pastAppointments.slice(0, 5).map(app => (
-                      <li key={app.id} className={`p-3 border rounded-md flex justify-between items-center ${app.status === 'cancelled' ? 'bg-red-50 text-gray-500' : ''}`}>
+                      <li key={app.id} className={`p-3 border rounded-md flex justify-between items-center ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
                         <div>
-                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                          <p className="text-sm">chez {app.salons?.name}</p>
                           <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                         </div>
-                        {app.status === 'cancelled' ? <span className="text-sm font-semibold text-red-600">Annulé</span> : 
+                        {app.status.includes('cancelled') ? <span className="text-sm font-semibold text-red-600">Annulé</span> : 
                           <Button asChild variant="secondary" size="sm"><Link to={`/salon/${app.salons?.id}`}>Réserver à nouveau</Link></Button>
                         }
                       </li>

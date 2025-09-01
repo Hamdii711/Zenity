@@ -33,6 +33,7 @@ type Appointment = {
   status: string;
   salons: { id: string; name: string; } | null;
   services: { name: string; duration_minutes: number; } | null;
+  staff_members: { name: string; } | null;
   service_id: string;
   staff_member_id: string;
 };
@@ -49,7 +50,7 @@ const ClientProfile = () => {
     setLoadingAppointments(true);
     const { data, error } = await supabase
       .from("appointments")
-      .select("*, salons(id, name), services(name, duration_minutes)")
+      .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
       .eq("client_id", user.id)
       .order("appointment_time", { ascending: false });
 
@@ -242,7 +243,8 @@ const ClientProfile = () => {
                     <li key={app.id} className="p-3 border rounded-md">
                       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
                         <div>
-                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                          <p className="text-sm text-gray-500">chez {app.salons?.name}</p>
                           <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                         </div>
                         <div className="flex items-center gap-2 mt-2 sm:mt-0">
@@ -273,7 +275,8 @@ const ClientProfile = () => {
                     <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
                       <div className="flex justify-between items-center">
                         <div>
-                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                          <p className="text-sm">chez {app.salons?.name}</p>
                           <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                         </div>
                         {app.status.includes('cancelled') && <span className="text-xs font-semibold text-red-600 uppercase">Annulé</span>}

@@ -1,10 +1,8 @@
-import { Auth } from "@supabase/auth-ui-react";
-import { ThemeSupa } from "@supabase/auth-ui-shared";
-import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useEffect } from "react";
+import { AuthForm } from "@/components/AuthForm";
 
 const LoginSalon = () => {
   const { session } = useAuth();
@@ -24,32 +22,7 @@ const LoginSalon = () => {
           <CardDescription>Connectez-vous pour gérer votre établissement.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Auth
-            supabaseClient={supabase}
-            appearance={{ theme: ThemeSupa }}
-            providers={[]}
-            redirectTo={`${window.location.origin}/`}
-            view="sign_in"
-            localization={{
-              variables: {
-                sign_in: {
-                  email_label: "Adresse e-mail",
-                  password_label: "Mot de passe",
-                  button_label: "Se connecter",
-                  link_text: "Vous n'avez pas de compte ? S'inscrire",
-                },
-                sign_up: {
-                  email_label: "Adresse e-mail",
-                  password_label: "Mot de passe",
-                  button_label: "S'inscrire",
-                  link_text: "Vous avez déjà un compte ? Se connecter",
-                },
-              },
-            }}
-            queryParams={{
-              role: 'salon',
-            }}
-          />
+          <AuthForm role="salon" />
         </CardContent>
       </Card>
     </div>

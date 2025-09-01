@@ -34,29 +34,35 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
   const [submitting, setSubmitting] = useState(false);
   const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
   const [closingDays, setClosingDays] = useState<{ date: string }[]>([]);
+  const [staffAbsences, setStaffAbsences] = useState<{ absence_date: string }[]>([]);
 
   const salonId = appointment?.salons?.id;
 
   useEffect(() => {
-    if (!salonId || !open) return;
-    const fetchSchedule = async () => {
+    if (!salonId || !open || !appointment?.staff_member_id) return;
+    const fetchScheduleAndAbsences = async () => {
       const { data: hoursData } = await supabase.from("opening_hours").select("*").eq("salon_id", salonId);
       const { data: closingDaysData } = await supabase.from("special_closing_days").select("date").eq("salon_id", salonId);
+      const { data: absenceData } = await supabase.from("staff_absences").select("absence_date").eq("staff_member_id", appointment.staff_member_id);
+      
       setOpeningHours(hoursData || []);
       setClosingDays(closingDaysData || []);
+      setStaffAbsences(absenceData || []);
     };
-    fetchSchedule();
-  }, [salonId, open]);
+    fetchScheduleAndAbsences();
+  }, [salonId, open, appointment?.staff_member_id]);
 
   const disabledDays = useMemo(() => {
     const closedDaysOfWeek = openingHours.filter(h => h.is_closed).map(h => h.day_of_week);
     const specialClosingDates = closingDays.map(d => startOfDay(new Date(d.date)));
+    const staffAbsenceDates = staffAbsences.map(d => startOfDay(new Date(d.absence_date)));
     return [
       ...specialClosingDates,
+      ...staffAbsenceDates,
       { dayOfWeek: closedDaysOfWeek },
       { before: startOfDay(new Date()) }
     ];
-  }, [openingHours, closingDays]);
+  }, [openingHours, closingDays, staffAbsences]);
 
   useEffect(() => {
     setSelectedSlot(null);
@@ -67,27 +73,6 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
 
     const calculateSlots = async () => {
       setLoadingSlots(true);
-
-      const dateStr = format(selectedDate, "yyyy-MM-dd");
-      const { data: absence, error: absenceError } = await supabase
-        .from("staff_absences")
-        .select("id")
-        .eq("staff_member_id", appointment.staff_member_id)
-        .eq("absence_date", dateStr)
-        .maybeSingle();
-
-      if (absenceError) {
-        showError("Erreur lors de la vérification des absences.");
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
-
-      if (absence) {
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
 
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);

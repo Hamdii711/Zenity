@@ -72,11 +72,11 @@ serve(async (req) => {
       `)
       .eq('id', record.id)
       .single();
-    if (relatedError || !relatedData) throw new Error(`Could not fetch related data for appointment ${record.id}`);
+    if (relatedError) console.warn(`Could not fetch related data for appointment ${record.id}:`, relatedError.message);
     
-    const { client, salon, service, staff } = relatedData;
+    const { client, salon, service, staff } = relatedData || {};
 
-    const { data: ownerUser, error: ownerUserError } = await supabaseAdmin.auth.admin.getUserById(salon.user_id);
+    const { data: ownerUser, error: ownerUserError } = salon?.user_id ? await supabaseAdmin.auth.admin.getUserById(salon.user_id) : { data: null, error: null };
     const salonOwnerEmail = ownerUser?.user?.email;
 
     if (!clientEmail) {
@@ -84,30 +84,36 @@ serve(async (req) => {
       return new Response(JSON.stringify({ message: "Client email not found." }), { headers: { ...corsHeaders, "Content-Type": "application/json" }});
     }
 
+    // --- Use safe values for email content ---
+    const clientName = client?.full_name || "cher client";
+    const serviceName = service?.name || "votre prestation";
+    const salonName = salon?.name || "le salon";
+    const staffName = staff?.name || "un membre de l'équipe";
+    const appointmentTime = new Date(record.appointment_time).toLocaleString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
     // --- Determine which email to send ---
     let emailSubject = "";
     let emailHtmlBody = "";
-    const appointmentTime = new Date(record.appointment_time).toLocaleString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
     if (type === 'INSERT' && record.status === 'confirmed') {
-      emailSubject = `Confirmation de votre rendez-vous chez ${salon.name}`;
-      emailHtmlBody = `<p>Bonjour ${client.full_name},</p><p>Votre rendez-vous pour <strong>${service.name}</strong> chez <strong>${salon.name}</strong> est confirmé pour le ${appointmentTime} avec ${staff.name}.</p><p>Nous avons hâte de vous voir !</p>`;
+      emailSubject = `Confirmation de votre rendez-vous chez ${salonName}`;
+      emailHtmlBody = `<p>Bonjour ${clientName},</p><p>Votre rendez-vous pour <strong>${serviceName}</strong> chez <strong>${salonName}</strong> est confirmé pour le ${appointmentTime} avec ${staffName}.</p><p>Nous avons hâte de vous voir !</p>`;
     } else if (type === 'UPDATE') {
       if (record.status !== old_record.status) {
         if (record.status === 'cancelled') {
           emailSubject = `Annulation de votre rendez-vous`;
-          emailHtmlBody = `<p>Bonjour ${client.full_name},</p><p>Nous vous confirmons l'annulation de votre rendez-vous pour <strong>${service.name}</strong> qui était prévu le ${appointmentTime}.</p><p>Nous espérons vous revoir bientôt.</p>`;
+          emailHtmlBody = `<p>Bonjour ${clientName},</p><p>Nous vous confirmons l'annulation de votre rendez-vous pour <strong>${serviceName}</strong> qui était prévu le ${appointmentTime}.</p><p>Nous espérons vous revoir bientôt.</p>`;
           if (salonOwnerEmail) {
-            await sendEmail(salonOwnerEmail, `Annulation de RDV : ${client.full_name}`, `<p>Le rendez-vous pour ${service.name} avec ${client.full_name} le ${appointmentTime} a été annulé par le client.</p>`);
+            await sendEmail(salonOwnerEmail, `Annulation de RDV : ${clientName}`, `<p>Le rendez-vous pour ${serviceName} avec ${clientName} le ${appointmentTime} a été annulé par le client.</p>`);
           }
         } else if (record.status === 'cancelled_by_salon') {
           emailSubject = `Information concernant votre rendez-vous`;
-          emailHtmlBody = `<p>Bonjour ${client.full_name},</p><p>Nous sommes au regret de vous informer que votre rendez-vous pour <strong>${service.name}</strong> prévu le ${appointmentTime} a dû être annulé par le salon.</p><p>N'hésitez pas à nous contacter ou à reprendre rendez-vous en ligne.</p>`;
+          emailHtmlBody = `<p>Bonjour ${clientName},</p><p>Nous sommes au regret de vous informer que votre rendez-vous pour <strong>${serviceName}</strong> prévu le ${appointmentTime} a dû être annulé par le salon.</p><p>N'hésitez pas à nous contacter ou à reprendre rendez-vous en ligne.</p>`;
         }
       } else if (record.appointment_time !== old_record.appointment_time) {
         const oldTime = new Date(old_record.appointment_time).toLocaleString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         emailSubject = `Modification de votre rendez-vous`;
-        emailHtmlBody = `<p>Bonjour ${client.full_name},</p><p>Votre rendez-vous pour <strong>${service.name}</strong> a été déplacé.</p><p><strong>Ancien créneau :</strong> ${oldTime}</p><p><strong>Nouveau créneau :</strong> ${appointmentTime}</p>`;
+        emailHtmlBody = `<p>Bonjour ${clientName},</p><p>Votre rendez-vous pour <strong>${serviceName}</strong> a été déplacé.</p><p><strong>Ancien créneau :</strong> ${oldTime}</p><p><strong>Nouveau créneau :</strong> ${appointmentTime}</p>`;
       }
     }
 

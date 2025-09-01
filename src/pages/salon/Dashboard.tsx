@@ -5,7 +5,7 @@ import { Calendar, Users, Settings, Eye, Euro, CalendarCheck } from "lucide-reac
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { format, startOfDay, endOfDay } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { showError, showSuccess } from "@/utils/toast";
@@ -55,17 +55,11 @@ const SalonDashboard = () => {
     if (!salon) return;
     setLoading(true);
 
-    const todayStart = startOfDay(new Date()).toISOString();
-    const todayEnd = endOfDay(new Date()).toISOString();
-
-    const appointmentsPromise = supabase
-      .from('appointments')
-      .select('*, profiles!client_id(full_name), services(name, duration_minutes), staff_members(name)')
-      .eq('salon_id', salon.id)
-      .eq('status', 'confirmed')
-      .gte('appointment_time', todayStart)
-      .lte('appointment_time', todayEnd)
-      .order('appointment_time', { ascending: true });
+    const todayDate = format(new Date(), 'yyyy-MM-dd');
+    const appointmentsPromise = supabase.rpc('get_appointments_for_day', {
+      p_salon_id: salon.id,
+      p_date: todayDate,
+    });
 
     const staffCountPromise = supabase
       .from("staff_members")
@@ -85,7 +79,17 @@ const SalonDashboard = () => {
       console.error("Error fetching appointments:", appointmentsRes.error);
       setAppointments([]);
     } else {
-      setAppointments(appointmentsRes.data as Appointment[]);
+      const formattedAppointments = appointmentsRes.data.map((app: any) => ({
+        id: app.id,
+        appointment_time: app.appointment_time,
+        client_id: app.client_id,
+        service_id: app.service_id,
+        staff_member_id: app.staff_member_id,
+        profiles: { full_name: app.client_name },
+        services: { name: app.service_name, duration_minutes: app.duration_minutes },
+        staff_members: { name: app.staff_name },
+      }));
+      setAppointments(formattedAppointments as Appointment[]);
     }
 
     setLoading(false);

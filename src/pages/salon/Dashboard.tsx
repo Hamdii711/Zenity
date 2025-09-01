@@ -8,7 +8,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
-import { showError } from "@/utils/toast";
+import { showError, showSuccess } from "@/utils/toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type Appointment = {
   id: string;
@@ -24,46 +35,60 @@ const SalonDashboard = () => {
   const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  const fetchDashboardData = async () => {
+    if (!salon) return;
+    setLoading(true);
+
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+
+    const appointmentsPromise = supabase.rpc('get_appointments_for_day', {
+      p_salon_id: salon.id,
+      p_date: todayStr,
+    });
+
+    const staffCountPromise = supabase
+      .from("staff_members")
+      .select('id', { count: 'exact', head: true })
+      .eq("salon_id", salon.id);
+
+    const [appointmentsRes, staffCountRes] = await Promise.all([appointmentsPromise, staffCountPromise]);
+
+    if (staffCountRes.error) {
+      console.error("Error fetching staff count:", staffCountRes.error);
+    } else {
+      setStaffCount(staffCountRes.count || 0);
+    }
+
+    if (appointmentsRes.error) {
+      showError("Erreur lors de la récupération des rendez-vous du jour.");
+      console.error("Error fetching appointments:", appointmentsRes.error);
+      setAppointments([]);
+    } else {
+      setAppointments(appointmentsRes.data as Appointment[]);
+    }
+
+    setLoading(false);
+  };
+
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      if (!salon) return;
-      setLoading(true);
-
-      const todayStr = format(new Date(), "yyyy-MM-dd");
-
-      const appointmentsPromise = supabase.rpc('get_appointments_for_day', {
-        p_salon_id: salon.id,
-        p_date: todayStr,
-      });
-
-      const staffCountPromise = supabase
-        .from("staff_members")
-        .select('id', { count: 'exact', head: true })
-        .eq("salon_id", salon.id);
-
-      const [appointmentsRes, staffCountRes] = await Promise.all([appointmentsPromise, staffCountPromise]);
-
-      if (staffCountRes.error) {
-        console.error("Error fetching staff count:", staffCountRes.error);
-      } else {
-        setStaffCount(staffCountRes.count || 0);
-      }
-
-      if (appointmentsRes.error) {
-        showError("Erreur lors de la récupération des rendez-vous du jour.");
-        console.error("Error fetching appointments:", appointmentsRes.error);
-        setAppointments([]);
-      } else {
-        setAppointments(appointmentsRes.data as Appointment[]);
-      }
-
-      setLoading(false);
-    };
-
     if (salon) {
       fetchDashboardData();
     }
   }, [salon]);
+
+  const handleCancelAppointment = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'cancelled_by_salon' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible d'annuler le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous annulé.");
+      fetchDashboardData(); // Re-fetch to ensure the list is up-to-date
+    }
+  };
 
   if (!salon) {
     return null;
@@ -124,7 +149,7 @@ const SalonDashboard = () => {
                             {appIdx !== appointments.length - 1 ? (
                               <span className="absolute left-5 top-5 -ml-px h-full w-0.5 bg-gray-200" aria-hidden="true" />
                             ) : null}
-                            <div className="relative flex items-start space-x-3">
+                            <div className="relative flex items-center space-x-3">
                               <div>
                                 <div className="relative px-1">
                                   <div className="flex h-8 w-8 bg-primary rounded-full items-center justify-center text-primary-foreground">
@@ -140,6 +165,25 @@ const SalonDashboard = () => {
                                 <div className="mt-1 text-xs text-gray-500">
                                   avec {app.staff_name}
                                 </div>
+                              </div>
+                              <div className="flex-shrink-0 self-center">
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" size="sm">Annuler</Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        Cette action est irréversible. Le client sera notifié.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Non</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
                               </div>
                             </div>
                           </div>

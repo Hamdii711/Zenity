@@ -11,14 +11,17 @@ import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Calendar, Clock, PlusCircle, Scissors, Store } from "lucide-react";
+import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 
 type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
   salons: { name: string; id: string; } | null;
-  services: { name: string; } | null;
+  services: { name: string; duration_minutes: number; } | null;
   staff_members: { name: string; } | null;
+  service_id: string;
+  staff_member_id: string;
 };
 
 const Index = () => {
@@ -26,6 +29,24 @@ const Index = () => {
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
+  const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+
+  const fetchAppointments = async () => {
+    if (!session?.user) return;
+    setLoadingAppointments(true);
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
+      .eq("client_id", session.user.id)
+      .order("appointment_time", { ascending: false });
+
+    if (error) {
+      showError("Erreur lors de la récupération de vos rendez-vous.");
+    } else {
+      setAppointments(data as Appointment[]);
+    }
+    setLoadingAppointments(false);
+  };
 
   useEffect(() => {
     if (loading) return;
@@ -42,23 +63,6 @@ const Index = () => {
       fetchAppointments();
     }
   }, [session, profile, salon, loading, navigate]);
-
-  const fetchAppointments = async () => {
-    if (!session?.user) return;
-    setLoadingAppointments(true);
-    const { data, error } = await supabase
-      .from("appointments")
-      .select("*, salons(id, name), services(name), staff_members(name)")
-      .eq("client_id", session.user.id)
-      .order("appointment_time", { ascending: false });
-
-    if (error) {
-      showError("Erreur lors de la récupération de vos rendez-vous.");
-    } else {
-      setAppointments(data as Appointment[]);
-    }
-    setLoadingAppointments(false);
-  };
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
@@ -121,16 +125,19 @@ const Index = () => {
                           <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
                           <div className="flex items-center gap-2"><Clock className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "HH:mm")}</p></div>
                         </div>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Non</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
+                        <div className="flex items-center gap-2 self-end sm:self-center">
+                          <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Non</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -164,6 +171,15 @@ const Index = () => {
         </main>
         <MadeWithDyad />
       </div>
+      <RescheduleAppointmentDialog
+        appointment={rescheduleTarget}
+        open={!!rescheduleTarget}
+        onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
+        onRescheduled={() => {
+          setRescheduleTarget(null);
+          fetchAppointments();
+        }}
+      />
     </div>
   );
 };

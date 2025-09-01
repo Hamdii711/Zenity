@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Trash2, Ban, CheckCircle2, Shield, User } from "lucide-react";
+import { MoreHorizontal, Trash2, Ban, CheckCircle2, Shield, User, LogIn } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -27,6 +27,35 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
     setSelectedUser(user);
     setActionType(action);
     setAlertOpen(true);
+  };
+
+  const handleImpersonate = async (user: UserData) => {
+    const toastId = showLoading("Démarrage de l'impersonation...");
+    try {
+      const { data: currentSession, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !currentSession.session) throw new Error("Impossible de sauvegarder la session admin.");
+
+      localStorage.setItem('admin-original-session', JSON.stringify(currentSession.session));
+
+      const { data, error } = await supabase.functions.invoke('impersonate-user', {
+        body: { user_id: user.id },
+      });
+
+      if (error) throw error;
+
+      const { access_token, refresh_token } = data;
+      const { error: setSessionError } = await supabase.auth.setSession({ access_token, refresh_token });
+      if (setSessionError) throw setSessionError;
+
+      dismissToast(toastId);
+      showSuccess(`Vous naviguez maintenant en tant que ${user.full_name}.`);
+      window.location.href = '/';
+
+    } catch (error: any) {
+      dismissToast(toastId);
+      showError(error.message);
+      localStorage.removeItem('admin-original-session');
+    }
   };
 
   const handleConfirmAction = async () => {
@@ -135,6 +164,7 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => handleImpersonate(user)}><LogIn className="mr-2 h-4 w-4" />Se connecter en tant que</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {user.role !== 'admin' ?
                       <DropdownMenuItem onClick={() => handleActionClick(user, "promoteAdmin")}><Shield className="mr-2 h-4 w-4" />Promouvoir en Admin</DropdownMenuItem> :

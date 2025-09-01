@@ -25,6 +25,7 @@ import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
+import { RescheduleAppointmentDialog } from "./RescheduleAppointmentDialog";
 
 type Appointment = {
   id: string;
@@ -33,6 +34,8 @@ type Appointment = {
   profiles: { full_name: string; email: string; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
+  service_id: string;
+  staff_member_id: string;
 };
 
 type AppointmentTableProps = {
@@ -42,6 +45,7 @@ type AppointmentTableProps = {
 
 export const AppointmentTable = ({ appointments, onAppointmentUpdate }: AppointmentTableProps) => {
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
@@ -92,25 +96,28 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
                 <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
                 <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
                 <TableCell>{getStatusBadge(app.status)}</TableCell>
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="text-right space-x-2" onClick={(e) => e.stopPropagation()}>
                   {app.status === 'confirmed' && (
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="sm">Annuler</Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Cette action est irréversible. Le client sera notifié.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Non</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    <>
+                      <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Déplacer</Button>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="destructive" size="sm">Annuler</Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Cette action est irréversible. Le client sera notifié.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Non</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </>
                   )}
                 </TableCell>
               </TableRow>
@@ -128,6 +135,15 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
         appointment={selectedAppointment}
         open={!!selectedAppointment}
         onOpenChange={(isOpen) => !isOpen && setSelectedAppointment(null)}
+      />
+      <RescheduleAppointmentDialog
+        appointment={rescheduleTarget}
+        open={!!rescheduleTarget}
+        onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
+        onRescheduled={() => {
+          setRescheduleTarget(null);
+          onAppointmentUpdate();
+        }}
       />
     </>
   );

@@ -21,18 +21,27 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { ClientProfileDialog } from "@/components/salon/ClientProfileDialog";
 
 type Appointment = {
   id: string;
   appointment_time: string;
+  client_id: string;
   client_name: string | null;
   service_name: string | null;
   staff_name: string | null;
   service_id: string;
   staff_member_id: string;
   duration_minutes: number;
-  profiles: { full_name: string } | null;
-  services: { name: string; duration_minutes: number } | null;
+};
+
+type RescheduleAppointment = {
+  id: string;
+  appointment_time: string;
+  service_id: string;
+  staff_member_id: string;
+  profiles: { full_name: string | null } | null;
+  services: { name: string | null; duration_minutes: number } | null;
 };
 
 const SalonDashboard = () => {
@@ -40,7 +49,8 @@ const SalonDashboard = () => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleAppointment | null>(null);
+  const [viewingClientId, setViewingClientId] = useState<string | null>(null);
 
   const fetchDashboardData = async () => {
     if (!salon) return;
@@ -93,7 +103,7 @@ const SalonDashboard = () => {
       showError("Impossible d'annuler le rendez-vous.");
     } else {
       showSuccess("Rendez-vous annulé.");
-      fetchDashboardData(); // Re-fetch to ensure the list is up-to-date
+      fetchDashboardData();
     }
   };
 
@@ -167,7 +177,7 @@ const SalonDashboard = () => {
                               </div>
                               <div className="min-w-0 flex-1 py-1.5">
                                 <div className="text-sm text-gray-800">
-                                  <span className="font-semibold">{app.service_name}</span> pour <span className="font-semibold">{app.client_name}</span>
+                                  <span className="font-semibold">{app.service_name}</span> pour <button onClick={() => setViewingClientId(app.client_id)} className="font-semibold hover:underline cursor-pointer">{app.client_name}</button>
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
                                   avec {app.staff_name}
@@ -175,7 +185,10 @@ const SalonDashboard = () => {
                               </div>
                               <div className="flex-shrink-0 self-center space-x-2">
                                 <Button variant="outline" size="sm" onClick={() => setRescheduleTarget({
-                                  ...app,
+                                  id: app.id,
+                                  appointment_time: app.appointment_time,
+                                  service_id: app.service_id,
+                                  staff_member_id: app.staff_member_id,
                                   profiles: { full_name: app.client_name },
                                   services: { name: app.service_name, duration_minutes: app.duration_minutes }
                                 })}>Déplacer</Button>
@@ -233,6 +246,11 @@ const SalonDashboard = () => {
           setRescheduleTarget(null);
           fetchDashboardData();
         }}
+      />
+      <ClientProfileDialog
+        clientId={viewingClientId}
+        open={!!viewingClientId}
+        onOpenChange={() => setViewingClientId(null)}
       />
     </div>
   );

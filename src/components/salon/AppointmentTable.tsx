@@ -26,10 +26,12 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
 import { RescheduleAppointmentDialog } from "./RescheduleAppointmentDialog";
+import { ClientProfileDialog } from "./ClientProfileDialog";
 
 type Appointment = {
   id: string;
   appointment_time: string;
+  client_id: string;
   status: string;
   profiles: { full_name: string; email: string; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
@@ -46,6 +48,7 @@ type AppointmentTableProps = {
 export const AppointmentTable = ({ appointments, onAppointmentUpdate }: AppointmentTableProps) => {
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+  const [viewingClientId, setViewingClientId] = useState<string | null>(null);
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
@@ -91,7 +94,14 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
           {appointments.length > 0 ? (
             appointments.map((app) => (
               <TableRow key={app.id} onClick={() => setSelectedAppointment(app)} className="cursor-pointer hover:bg-muted/50">
-                <TableCell>{app.profiles?.full_name || 'N/A'}</TableCell>
+                <TableCell>
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); setViewingClientId(app.client_id); }} 
+                    className="hover:underline"
+                  >
+                    {app.profiles?.full_name || 'N/A'}
+                  </button>
+                </TableCell>
                 <TableCell>{app.services?.name || 'N/A'}</TableCell>
                 <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
                 <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
@@ -144,6 +154,11 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
           setRescheduleTarget(null);
           onAppointmentUpdate();
         }}
+      />
+      <ClientProfileDialog
+        clientId={viewingClientId}
+        open={!!viewingClientId}
+        onOpenChange={() => setViewingClientId(null)}
       />
     </>
   );

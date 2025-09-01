@@ -14,12 +14,16 @@ const Index = () => {
 
     if (!session) {
       navigate("/auth");
-    } else if (profile?.role === 'salon' && !salon) {
-      navigate('/salon/onboarding');
+    } else if (profile?.role === 'salon') {
+      if (salon) {
+        navigate('/salon/dashboard');
+      } else {
+        navigate('/salon/onboarding');
+      }
     }
   }, [session, profile, salon, loading, navigate]);
 
-  if (loading || (profile?.role === 'salon' && !salon)) {
+  if (loading || !session || profile?.role === 'salon') {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col space-y-3">
@@ -33,31 +37,16 @@ const Index = () => {
     );
   }
 
-  if (!profile) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p>Profil non trouvé. Veuillez vous reconnecter.</p>
-        <Button onClick={signOut} className="ml-4">Se déconnecter</Button>
-      </div>
-    )
-  }
-
+  // At this point, we assume the user is a client
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100">
       <div className="text-center p-8 bg-white rounded-lg shadow-md">
         <h1 className="text-4xl font-bold mb-4">Bienvenue sur Zenity</h1>
-        {profile.role === 'salon' && salon ? (
-          <div>
-            <h2 className="text-2xl font-semibold">{salon.name}</h2>
-            <p className="text-lg text-gray-600">Vous êtes connecté en tant que salon.</p>
-          </div>
-        ) : (
-          <p className="text-xl text-gray-600 mb-2">
-            Vous êtes connecté en tant que : {profile.role}
-          </p>
-        )}
+        <p className="text-xl text-gray-600 mb-2">
+          Bonjour, {profile?.full_name || session.user.email} !
+        </p>
         <p className="text-md text-gray-500 mb-6">
-          Email : {session?.user?.email}
+          Prêt(e) à réserver votre prochain moment de détente ?
         </p>
         <Button onClick={signOut}>Se déconnecter</Button>
       </div>

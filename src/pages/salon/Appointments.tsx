@@ -27,13 +27,11 @@ const SalonAppointments = () => {
     if (!salon) return;
     setLoading(true);
     const { data, error } = await supabase
-      .from("appointments")
-      .select("*, profiles(full_name), services(name), staff_members(name)")
-      .eq("salon_id", salon.id)
-      .order("appointment_time", { ascending: false });
+      .rpc('get_salon_appointments', { p_salon_id: salon.id });
 
     if (error) {
       showError("Erreur lors de la récupération des rendez-vous.");
+      console.error(error);
     } else {
       setAppointments(data as Appointment[]);
     }
@@ -41,7 +39,9 @@ const SalonAppointments = () => {
   };
 
   useEffect(() => {
-    fetchAppointments();
+    if (salon) {
+      fetchAppointments();
+    }
   }, [salon]);
 
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) >= new Date());

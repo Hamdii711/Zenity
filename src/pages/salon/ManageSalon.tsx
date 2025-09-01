@@ -4,6 +4,7 @@ import { EditInfoForm } from "@/components/salon/EditInfoForm";
 import { OpeningHoursForm } from "@/components/salon/OpeningHoursForm";
 import { PhotoManager } from "@/components/salon/PhotoManager";
 import { SalonSettings } from "@/components/salon/SalonSettings";
+import { SpecialClosingDays } from "@/components/salon/SpecialClosingDays";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -31,8 +32,9 @@ const ManageSalon = () => {
           <TabsContent value="info" className="mt-6">
             <EditInfoForm />
           </TabsContent>
-          <TabsContent value="hours" className="mt-6">
+          <TabsContent value="hours" className="mt-6 space-y-6">
             <OpeningHoursForm />
+            <SpecialClosingDays />
           </TabsContent>
           <TabsContent value="photos" className="mt-6">
             <PhotoManager />

@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { showError, showSuccess } from "@/utils/toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, Building } from "lucide-react";
 
 const editInfoSchema = z.object({
   name: z.string().min(2, { message: "Le nom du salon est requis." }),
@@ -18,6 +19,7 @@ const editInfoSchema = z.object({
   city: z.string().optional(),
   postal_code: z.string().optional(),
   country: z.string().optional(),
+  logo: z.any().optional(),
 });
 
 export const EditInfoForm = () => {
@@ -40,9 +42,29 @@ export const EditInfoForm = () => {
     if (!user || !salon) return;
     setLoading(true);
     try {
+      let logoUrl = salon.logo_url;
+      const file = values.logo?.[0];
+
+      if (file) {
+        // Delete old logo if it exists
+        if (salon.logo_url) {
+          const oldLogoPath = salon.logo_url.split('/').slice(-2).join('/');
+          await supabase.storage.from("salon_logos").remove([oldLogoPath]);
+        }
+
+        // Upload new logo
+        const filePath = `${user.id}/${Date.now()}_${file.name}`;
+        const { error: uploadError } = await supabase.storage.from("salon_logos").upload(filePath, file);
+        if (uploadError) throw uploadError;
+
+        const { data: urlData } = supabase.storage.from("salon_logos").getPublicUrl(filePath);
+        logoUrl = urlData.publicUrl;
+      }
+
+      const { name, phone_number, address_line, city, postal_code, country } = values;
       const { error } = await supabase
         .from("salons")
-        .update(values)
+        .update({ name, phone_number, address_line, city, postal_code, country, logo_url: logoUrl })
         .eq("id", salon.id);
 
       if (error) throw error;
@@ -64,6 +86,25 @@ export const EditInfoForm = () => {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="flex items-center gap-4">
+              <Avatar className="h-20 w-20">
+                <AvatarImage src={salon?.logo_url} alt={salon?.name} />
+                <AvatarFallback><Building /></AvatarFallback>
+              </Avatar>
+              <FormField
+                control={form.control}
+                name="logo"
+                render={({ field }) => (
+                  <FormItem className="flex-grow">
+                    <FormLabel>Logo</FormLabel>
+                    <FormControl>
+                      <Input type="file" accept="image/*" onChange={(e) => field.onChange(e.target.files)} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <FormField
               control={form.control}
               name="name"

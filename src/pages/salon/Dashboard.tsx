@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
+import { showError } from "@/utils/toast";
 
 type Appointment = {
   id: string;
@@ -28,10 +29,12 @@ const SalonDashboard = () => {
       if (!salon) return;
       setLoading(true);
 
-      const todayStr = format(new Date(), 'yyyy-MM-dd');
+      const todayStr = format(new Date(), "yyyy-MM-dd");
 
-      const appointmentsPromise = supabase
-        .rpc('get_appointments_for_day', { p_salon_id: salon.id, p_date: todayStr });
+      const appointmentsPromise = supabase.rpc('get_appointments_for_day', {
+        p_salon_id: salon.id,
+        p_date: todayStr,
+      });
 
       const staffCountPromise = supabase
         .from("staff_members")
@@ -40,16 +43,18 @@ const SalonDashboard = () => {
 
       const [appointmentsRes, staffCountRes] = await Promise.all([appointmentsPromise, staffCountPromise]);
 
-      if (appointmentsRes.error) {
-        console.error(appointmentsRes.error);
-      } else {
-        setAppointments(appointmentsRes.data as Appointment[]);
-      }
-
       if (staffCountRes.error) {
-        console.error(staffCountRes.error);
+        console.error("Error fetching staff count:", staffCountRes.error);
       } else {
         setStaffCount(staffCountRes.count || 0);
+      }
+
+      if (appointmentsRes.error) {
+        showError("Erreur lors de la récupération des rendez-vous du jour.");
+        console.error("Error fetching appointments:", appointmentsRes.error);
+        setAppointments([]);
+      } else {
+        setAppointments(appointmentsRes.data as Appointment[]);
       }
 
       setLoading(false);

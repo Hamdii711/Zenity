@@ -3,12 +3,49 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Calendar, Users, LogOut, Settings, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { Skeleton } from "@/components/ui/skeleton";
+
+type Appointment = {
+  id: string;
+  appointment_time: string;
+  profiles: { full_name: string } | null;
+  services: { name: string } | null;
+  staff_members: { name: string } | null;
+};
 
 const SalonDashboard = () => {
   const { salon, signOut } = useAuth();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      if (!salon) return;
+      const today = new Date().toISOString();
+      const { data, error } = await supabase
+        .from("appointments")
+        .select("id, appointment_time, profiles(full_name), services(name), staff_members(name)")
+        .eq("salon_id", salon.id)
+        .gte("appointment_time", today)
+        .order("appointment_time", { ascending: true })
+        .limit(5);
+      
+      if (error) {
+        console.error(error);
+      } else {
+        setAppointments(data as Appointment[]);
+      }
+      setLoading(false);
+    };
+    fetchAppointments();
+  }, [salon]);
 
   if (!salon) {
-    return null; // Should be handled by ProtectedRoute, but as a fallback
+    return null;
   }
 
   return (
@@ -34,34 +71,54 @@ const SalonDashboard = () => {
         </header>
 
         <main>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <Card>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="flex items-center"><Calendar className="mr-2 h-5 w-5" />Rendez-vous</CardTitle>
-                <CardDescription>Gérez votre planning et vos réservations.</CardDescription>
-              </CardHeader>
-              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center"><Users className="mr-2 h-5 w-5" />Clients</CardTitle>
-                <CardDescription>Consultez votre base de données clients.</CardDescription>
-              </CardHeader>
-              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
-            </Card>
-
-            <Card className="md:col-span-2 lg:col-span-1">
-              <CardHeader>
-                <CardTitle className="flex items-center"><Settings className="mr-2 h-5 w-5" />Gérer mon salon</CardTitle>
-                <CardDescription>Modifiez les informations, horaires et photos.</CardDescription>
+                <CardTitle className="flex items-center"><Calendar className="mr-2 h-5 w-5" />Prochains rendez-vous</CardTitle>
               </CardHeader>
               <CardContent>
-                <Button asChild className="w-full">
-                  <Link to="/salon/manage">Accéder à la gestion</Link>
-                </Button>
+                {loading ? <Skeleton className="h-40 w-full" /> :
+                  appointments.length > 0 ? (
+                    <div className="space-y-4">
+                      {appointments.map(app => (
+                        <div key={app.id} className="p-3 border rounded-md flex justify-between items-center">
+                          <div>
+                            <p className="font-bold">{format(new Date(app.appointment_time), "HH:mm")}</p>
+                            <p>{app.services?.name}</p>
+                          </div>
+                          <div>
+                            <p>{app.profiles?.full_name}</p>
+                            <p className="text-sm text-gray-500 text-right">avec {app.staff_members?.name}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p className="text-sm text-gray-500 text-center py-8">Aucun rendez-vous à venir.</p>
+                }
               </CardContent>
             </Card>
+
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center"><Users className="mr-2 h-5 w-5" />Clients</CardTitle>
+                  <CardDescription>Consultez votre base de données clients.</CardDescription>
+                </CardHeader>
+                <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center"><Settings className="mr-2 h-5 w-5" />Gérer mon salon</CardTitle>
+                  <CardDescription>Modifiez les informations, horaires et photos.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild className="w-full">
+                    <Link to="/salon/manage">Accéder à la gestion</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </main>
       </div>

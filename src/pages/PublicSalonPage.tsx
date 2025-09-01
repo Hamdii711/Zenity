@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/context/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User } from "lucide-react";
-import { BookingPromptDialog } from "@/components/BookingPromptDialog";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { BookingWidget } from "@/components/salon/BookingWidget";
 
 type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; };
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
@@ -22,7 +20,6 @@ const daysOfWeek = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi
 
 const PublicSalonPage = () => {
     const { salonId } = useParams<{ salonId: string }>();
-    const { session } = useAuth();
     const [salon, setSalon] = useState<Salon | null>(null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
@@ -30,7 +27,6 @@ const PublicSalonPage = () => {
     const [staff, setStaff] = useState<StaffMember[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [isBookingPromptOpen, setBookingPromptOpen] = useState(false);
 
     useEffect(() => {
         const fetchSalonData = async () => {
@@ -70,14 +66,6 @@ const PublicSalonPage = () => {
         fetchSalonData();
     }, [salonId]);
 
-    const handleBookingClick = () => {
-        if (!session) {
-            setBookingPromptOpen(true);
-        } else {
-            alert("La prise de rendez-vous sera bientôt disponible !");
-        }
-    };
-
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-64 w-full" /><Skeleton className="h-48 w-full" /></div>;
     if (error) return <div className="min-h-screen flex items-center justify-center"><p className="text-destructive">{error}</p></div>;
     if (!salon) return null;
@@ -86,7 +74,6 @@ const PublicSalonPage = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <BookingPromptDialog open={isBookingPromptOpen} onOpenChange={setBookingPromptOpen} />
             <header className="bg-white shadow-sm">
                 <div className="max-w-5xl mx-auto p-4 sm:p-6 flex items-center gap-6">
                     <Avatar className="h-24 w-24">
@@ -103,27 +90,13 @@ const PublicSalonPage = () => {
             </header>
             <main className="max-w-5xl mx-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="md:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader><CardTitle className="flex items-center"><Scissors className="h-5 w-5 mr-2" />Prestations</CardTitle></CardHeader>
-                        <CardContent className="space-y-4">
-                            {categories.length > 0 ? categories.map(category => (
-                                <div key={category.id}>
-                                    <h3 className="font-bold text-lg mb-2">{category.name}</h3>
-                                    <div className="space-y-2">
-                                        {category.services.map(service => (
-                                            <div key={service.id} className="flex justify-between items-center p-3 border rounded-md">
-                                                <div>
-                                                    <p>{service.name}</p>
-                                                    <p className="text-sm text-gray-500">{service.price} € - {service.duration_minutes} min</p>
-                                                </div>
-                                                <Button onClick={handleBookingClick}>Réserver</Button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )) : <p className="text-gray-500">Aucune prestation n'est proposée pour le moment.</p>}
-                        </CardContent>
-                    </Card>
+                    <BookingWidget 
+                        salonId={salon.id}
+                        categories={categories}
+                        staff={staff}
+                        openingHours={openingHours}
+                        closingDays={closingDays}
+                    />
                     {staff.length > 0 && (
                         <Card>
                             <CardHeader><CardTitle className="flex items-center"><Users className="h-5 w-5 mr-2" />Notre équipe</CardTitle></CardHeader>

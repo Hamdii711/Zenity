@@ -1,7 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, Users, LogOut, Settings, Eye, Euro, CalendarCheck, ChevronRight } from "lucide-react";
+import { Calendar, Users, Settings, Eye, Euro, CalendarCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +18,7 @@ type Appointment = {
 };
 
 const SalonDashboard = () => {
-  const { salon, signOut } = useAuth();
+  const { salon } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -97,10 +97,6 @@ const SalonDashboard = () => {
                 <Eye className="mr-2 h-4 w-4" />
                 Voir ma page
               </Link>
-            </Button>
-            <Button onClick={signOut} variant="outline" size="sm">
-              <LogOut className="mr-2 h-4 w-4" />
-              Se déconnecter
             </Button>
           </div>
         </div>

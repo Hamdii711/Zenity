@@ -10,7 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Calendar, Clock, LogOut, PlusCircle, Scissors, Store } from "lucide-react";
+import { Calendar, Clock, PlusCircle, Scissors, Store } from "lucide-react";
 
 type Appointment = {
   id: string;
@@ -22,7 +22,7 @@ type Appointment = {
 };
 
 const Index = () => {
-  const { session, profile, salon, signOut, loading } = useAuth();
+  const { session, profile, salon, loading } = useAuth();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
@@ -102,10 +102,6 @@ const Index = () => {
           <div className="flex items-center gap-2 mt-4 sm:mt-0">
             <Button asChild>
               <Link to="/salons"><PlusCircle className="mr-2 h-4 w-4" />Nouveau RDV</Link>
-            </Button>
-            <Button onClick={signOut} variant="outline">
-              <LogOut className="mr-2 h-4 w-4" />
-              Se déconnecter
             </Button>
           </div>
         </header>

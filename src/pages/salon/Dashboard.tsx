@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { showError, showSuccess } from "@/utils/toast";
+import { RescheduleAppointmentDialog } from "@/components/salon/RescheduleAppointmentDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +28,18 @@ type Appointment = {
   client_name: string | null;
   service_name: string | null;
   staff_name: string | null;
+  service_id: string;
+  staff_member_id: string;
+  duration_minutes: number;
+};
+
+type RescheduleAppointment = {
+  id: string;
+  appointment_time: string;
+  service_id: string;
+  staff_member_id: string;
+  profiles: { full_name: string | null } | null;
+  services: { name: string | null; duration_minutes: number } | null;
 };
 
 const SalonDashboard = () => {
@@ -34,6 +47,7 @@ const SalonDashboard = () => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleAppointment | null>(null);
 
   const fetchDashboardData = async () => {
     if (!salon) return;
@@ -166,7 +180,15 @@ const SalonDashboard = () => {
                                   avec {app.staff_name}
                                 </div>
                               </div>
-                              <div className="flex-shrink-0 self-center">
+                              <div className="flex-shrink-0 self-center space-x-2">
+                                <Button variant="outline" size="sm" onClick={() => setRescheduleTarget({
+                                  id: app.id,
+                                  appointment_time: app.appointment_time,
+                                  service_id: app.service_id,
+                                  staff_member_id: app.staff_member_id,
+                                  profiles: { full_name: app.client_name },
+                                  services: { name: app.service_name, duration_minutes: app.duration_minutes }
+                                })}>Déplacer</Button>
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
                                     <Button variant="destructive" size="sm">Annuler</Button>
@@ -213,6 +235,15 @@ const SalonDashboard = () => {
           </div>
         </div>
       </main>
+      <RescheduleAppointmentDialog
+        appointment={rescheduleTarget}
+        open={!!rescheduleTarget}
+        onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
+        onRescheduled={() => {
+          setRescheduleTarget(null);
+          fetchDashboardData();
+        }}
+      />
     </div>
   );
 };

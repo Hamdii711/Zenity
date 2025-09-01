@@ -67,6 +67,28 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
 
     const calculateSlots = async () => {
       setLoadingSlots(true);
+
+      const dateStr = format(selectedDate, "yyyy-MM-dd");
+      const { data: absence, error: absenceError } = await supabase
+        .from("staff_absences")
+        .select("id")
+        .eq("staff_member_id", appointment.staff_member_id)
+        .eq("absence_date", dateStr)
+        .maybeSingle();
+
+      if (absenceError) {
+        showError("Erreur lors de la vérification des absences.");
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+
+      if (absence) {
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);
       if (!hours || hours.is_closed) {
@@ -109,7 +131,9 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
         if (slotEnd > endTime) break;
 
         const isOverlapping = busySlots.some(busy =>
-          (currentTime < busy.end && slotEnd > busy.start)
+          (currentTime >= busy.start && currentTime < busy.end) ||
+          (slotEnd > busy.start && slotEnd <= busy.end) ||
+          (currentTime <= busy.start && slotEnd >= busy.end)
         );
 
         if (!isOverlapping) {

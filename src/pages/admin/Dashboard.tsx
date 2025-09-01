@@ -5,6 +5,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Users, Store, CalendarCheck } from "lucide-react";
 import { AdminUsersTable } from "@/components/admin/UsersTable";
 import { showError } from "@/utils/toast";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
+import { AuditLogTab } from "@/components/admin/AuditLogTab";
 
 type AdminStats = {
   total_users: number;
@@ -61,20 +64,34 @@ const AdminDashboard = () => {
       <div className="max-w-7xl mx-auto">
         <h1 className="text-3xl font-bold text-gray-900 mb-6">Tableau de bord Administrateur</h1>
         
-        <div className="grid gap-6 mb-8 md:grid-cols-3">
-          <StatCard title="Utilisateurs" value={stats?.total_users} icon={<Users />} loading={loading} />
-          <StatCard title="Salons" value={stats?.total_salons} icon={<Store />} loading={loading} />
-          <StatCard title="Rendez-vous" value={stats?.total_appointments} icon={<CalendarCheck />} loading={loading} />
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Gestion des utilisateurs</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? <Skeleton className="h-96 w-full" /> : <AdminUsersTable users={users} onUserUpdate={fetchData} />}
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="overview">
+          <TabsList className="mb-6">
+            <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
+            <TabsTrigger value="analytics">Analyse détaillée</TabsTrigger>
+            <TabsTrigger value="audit">Journal d'audit</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">
+            <div className="grid gap-6 mb-8 md:grid-cols-3">
+              <StatCard title="Utilisateurs" value={stats?.total_users} icon={<Users />} loading={loading} />
+              <StatCard title="Salons" value={stats?.total_salons} icon={<Store />} loading={loading} />
+              <StatCard title="Rendez-vous" value={stats?.total_appointments} icon={<CalendarCheck />} loading={loading} />
+            </div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Gestion des utilisateurs</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {loading ? <Skeleton className="h-96 w-full" /> : <AdminUsersTable users={users} onUserUpdate={fetchData} />}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="analytics">
+            <AnalyticsTab />
+          </TabsContent>
+          <TabsContent value="audit">
+            <AuditLogTab />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

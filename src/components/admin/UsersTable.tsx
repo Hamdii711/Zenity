@@ -38,19 +38,17 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
     switch (actionType) {
       case "blockProfile":
       case "unblockProfile":
-        const isBlocking = actionType === "blockProfile";
-        const { error: profileError } = await supabase.from("profiles").update({ is_active: !isBlocking }).eq("id", selectedUser.id);
+        const { error: profileError } = await supabase.rpc('admin_update_user_active_status', { p_user_id: selectedUser.id, p_is_active: actionType === "unblockProfile" });
         error = profileError;
-        successMessage = `Profil ${isBlocking ? 'bloqué' : 'débloqué'}.`;
+        successMessage = `Profil ${actionType === "blockProfile" ? 'bloqué' : 'débloqué'}.`;
         break;
       
       case "blockSalon":
       case "unblockSalon":
         if (!selectedUser.salon_id) return;
-        const isDisablingSalon = actionType === "blockSalon";
-        const { error: salonError } = await supabase.from("salons").update({ is_active: !isDisablingSalon }).eq("id", selectedUser.salon_id);
+        const { error: salonError } = await supabase.rpc('admin_update_salon_active_status', { p_salon_id: selectedUser.salon_id, p_is_active: actionType === "unblockSalon" });
         error = salonError;
-        successMessage = `Salon ${isDisablingSalon ? 'désactivé' : 'activé'}.`;
+        successMessage = `Salon ${actionType === "blockSalon" ? 'désactivé' : 'activé'}.`;
         break;
 
       case "promoteAdmin":

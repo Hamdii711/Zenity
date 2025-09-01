@@ -53,6 +53,8 @@ const Index = () => {
 
     if (!session) {
       navigate("/auth");
+    } else if (profile?.role === 'admin') {
+      navigate('/admin/dashboard');
     } else if (profile?.role === 'salon') {
       if (salon) {
         navigate('/salon/dashboard');

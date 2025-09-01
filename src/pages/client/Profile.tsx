@@ -11,11 +11,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { showError, showSuccess } from "@/utils/toast";
-import { Loader2, User, Calendar, Clock, Store, Scissors } from "lucide-react";
+import { Loader2, User } from "lucide-react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -29,8 +31,10 @@ type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
-  salons: { name: string; } | null;
-  services: { name: string; } | null;
+  salons: { id: string; name: string; } | null;
+  services: { name: string; duration_minutes: number; } | null;
+  service_id: string;
+  staff_member_id: string;
 };
 
 const ClientProfile = () => {
@@ -38,25 +42,29 @@ const ClientProfile = () => {
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
+  const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+
+  const fetchAppointments = async () => {
+    if (!user) return;
+    setLoadingAppointments(true);
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("*, salons(id, name), services(name, duration_minutes)")
+      .eq("client_id", user.id)
+      .order("appointment_time", { ascending: false });
+
+    if (error) {
+      showError("Erreur lors de la récupération de vos rendez-vous.");
+    } else {
+      setAppointments(data as Appointment[]);
+    }
+    setLoadingAppointments(false);
+  };
 
   useEffect(() => {
-    const fetchAppointments = async () => {
-      if (!user) return;
-      setLoadingAppointments(true);
-      const { data, error } = await supabase
-        .from("appointments")
-        .select("*, salons(name), services(name)")
-        .eq("client_id", user.id)
-        .order("appointment_time", { ascending: false });
-
-      if (error) {
-        showError("Erreur lors de la récupération de vos rendez-vous.");
-      } else {
-        setAppointments(data as Appointment[]);
-      }
-      setLoadingAppointments(false);
-    };
-    fetchAppointments();
+    if (user) {
+      fetchAppointments();
+    }
   }, [user]);
 
   const form = useForm<z.infer<typeof profileSchema>>({
@@ -103,6 +111,20 @@ const ClientProfile = () => {
       showError(error.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelAppointment = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'cancelled' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible d'annuler le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous annulé.");
+      fetchAppointments();
     }
   };
 
@@ -220,8 +242,25 @@ const ClientProfile = () => {
                 <ul className="space-y-3 mb-6">
                   {upcomingAppointments.map(app => (
                     <li key={app.id} className="p-3 border rounded-md">
-                      <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
-                      <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                        <div>
+                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                          <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Non</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -249,6 +288,15 @@ const ClientProfile = () => {
           </CardContent>
         </Card>
       </div>
+      <RescheduleAppointmentDialog
+        appointment={rescheduleTarget}
+        open={!!rescheduleTarget}
+        onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
+        onRescheduled={() => {
+          setRescheduleTarget(null);
+          fetchAppointments();
+        }}
+      />
     </div>
   );
 };

@@ -202,6 +202,20 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
     if (!selectedService || !selectedStaff || !salonId || !selectedSlot) return;
 
     setBooking(true);
+
+    const { data: blockedStatus, error: blockError } = await supabase
+      .from("blocked_clients")
+      .select('id')
+      .eq('salon_id', salonId)
+      .eq('client_id', user.id)
+      .maybeSingle();
+
+    if (blockError || blockedStatus) {
+      showError("Vous n'êtes pas autorisé à réserver dans ce salon.");
+      setBooking(false);
+      return;
+    }
+
     const { error } = await supabase.from("appointments").insert({
       salon_id: salonId,
       client_id: user.id,

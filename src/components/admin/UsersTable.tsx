@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { MoreHorizontal, Trash2, Ban, CheckCircle2, Shield, User, LogIn } from "lucide-react";
-import { showError, showSuccess } from "@/utils/toast";
+import { showError, showSuccess, showLoading, dismissToast } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { UserData } from "@/pages/admin/Dashboard";
@@ -31,21 +31,33 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
 
   const handleImpersonate = async (user: UserData) => {
     const toastId = showLoading("Démarrage de l'impersonation...");
+    let originalSessionStored = false;
     try {
       const { data: currentSession, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !currentSession.session) throw new Error("Impossible de sauvegarder la session admin.");
+      if (sessionError || !currentSession.session) {
+        throw new Error("Impossible de sauvegarder la session admin.");
+      }
 
       localStorage.setItem('admin-original-session', JSON.stringify(currentSession.session));
+      originalSessionStored = true;
 
-      const { data, error } = await supabase.functions.invoke('impersonate-user', {
+      const { data, error: functionError } = await supabase.functions.invoke('impersonate-user', {
         body: { user_id: user.id },
       });
 
-      if (error) throw error;
+      if (functionError) {
+        throw new Error(functionError.message || "L'opération a échoué.");
+      }
+      
+      if (!data || !data.access_token || !data.refresh_token) {
+        throw new Error("Réponse invalide du serveur d'impersonation.");
+      }
 
       const { access_token, refresh_token } = data;
       const { error: setSessionError } = await supabase.auth.setSession({ access_token, refresh_token });
-      if (setSessionError) throw setSessionError;
+      if (setSessionError) {
+        throw new Error("Impossible de changer de session : " + setSessionError.message);
+      }
 
       dismissToast(toastId);
       showSuccess(`Vous naviguez maintenant en tant que ${user.full_name}.`);
@@ -54,7 +66,9 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
     } catch (error: any) {
       dismissToast(toastId);
       showError(error.message);
-      localStorage.removeItem('admin-original-session');
+      if (originalSessionStored) {
+        localStorage.removeItem('admin-original-session');
+      }
     }
   };
 

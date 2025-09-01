@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,26 +11,61 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { showError, showSuccess } from "@/utils/toast";
-import { Loader2, User } from "lucide-react";
+import { Loader2, User, Calendar, Clock, Store, Scissors } from "lucide-react";
 import { Link } from "react-router-dom";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
   phone_number: z.string().optional(),
+  city: z.string().optional(),
   avatar: z.any().optional(),
   is_public: z.boolean(),
 });
 
+type Appointment = {
+  id: string;
+  appointment_time: string;
+  status: string;
+  salons: { name: string; } | null;
+  services: { name: string; } | null;
+};
+
 const ClientProfile = () => {
   const { profile, user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState(true);
+
+  useEffect(() => {
+    const fetchAppointments = async () => {
+      if (!user) return;
+      setLoadingAppointments(true);
+      const { data, error } = await supabase
+        .from("appointments")
+        .select("*, salons(name), services(name)")
+        .eq("client_id", user.id)
+        .order("appointment_time", { ascending: false });
+
+      if (error) {
+        showError("Erreur lors de la récupération de vos rendez-vous.");
+      } else {
+        setAppointments(data as Appointment[]);
+      }
+      setLoadingAppointments(false);
+    };
+    fetchAppointments();
+  }, [user]);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       full_name: profile?.full_name || "",
       phone_number: profile?.phone_number || "",
-      is_public: (profile as any)?.is_public || false,
+      city: profile?.city || "",
+      is_public: profile?.is_public || false,
     },
   });
 
@@ -55,10 +90,10 @@ const ClientProfile = () => {
         avatarUrl = urlData.publicUrl;
       }
 
-      const { full_name, phone_number, is_public } = values;
+      const { full_name, phone_number, city, is_public } = values;
       const { error } = await supabase
         .from("profiles")
-        .update({ full_name, phone_number, is_public, avatar_url: avatarUrl })
+        .update({ full_name, phone_number, city, is_public, avatar_url: avatarUrl })
         .eq("id", user.id);
 
       if (error) throw error;
@@ -71,9 +106,12 @@ const ClientProfile = () => {
     }
   };
 
+  const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
+  const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
+
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-2xl mx-auto space-y-8">
         <div className="mb-6">
             <Button asChild variant="outline" size="sm">
                 <Link to="/">Retour à l'accueil</Link>
@@ -83,6 +121,7 @@ const ClientProfile = () => {
           <CardHeader>
             <CardTitle>Mon Profil</CardTitle>
             <CardDescription>Gérez vos informations personnelles et vos préférences.</CardDescription>
+            {user && <p className="text-sm text-gray-500 pt-2">Inscrit depuis le {format(new Date(user.created_at), "d MMMM yyyy", { locale: fr })}</p>}
           </CardHeader>
           <CardContent>
             <Form {...form}>
@@ -117,17 +156,30 @@ const ClientProfile = () => {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="phone_number"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Numéro de téléphone</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="phone_number"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Numéro de téléphone</FormLabel>
+                        <FormControl><Input {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="city"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Ville</FormLabel>
+                        <FormControl><Input placeholder="Paris" {...field} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
                 <FormField
                   control={form.control}
                   name="is_public"
@@ -154,6 +206,46 @@ const ClientProfile = () => {
                 </Button>
               </form>
             </Form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Historique des rendez-vous</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <h3 className="font-semibold mb-2">Prochains rendez-vous</h3>
+            {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
+              upcomingAppointments.length > 0 ? (
+                <ul className="space-y-3 mb-6">
+                  {upcomingAppointments.map(app => (
+                    <li key={app.id} className="p-3 border rounded-md">
+                      <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                      <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous à venir.</p>
+            }
+
+            <h3 className="font-semibold mb-2">Rendez-vous passés</h3>
+            {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
+              pastAppointments.length > 0 ? (
+                <ul className="space-y-3">
+                  {pastAppointments.map(app => (
+                    <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                        </div>
+                        {app.status.includes('cancelled') && <span className="text-xs font-semibold text-red-600 uppercase">Annulé</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
+            }
           </CardContent>
         </Card>
       </div>

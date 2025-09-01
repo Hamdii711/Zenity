@@ -9,6 +9,7 @@ type Profile = {
   role: "client" | "salon";
   phone_number: string | null;
   is_public: boolean;
+  city: string | null;
 };
 
 type Salon = {

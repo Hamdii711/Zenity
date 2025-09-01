@@ -16,6 +16,7 @@ import ManageSalon from "./pages/salon/ManageSalon";
 import PublicSalonPage from "./pages/PublicSalonPage";
 import Salons from "./pages/Salons";
 import SalonAppointments from "./pages/salon/Appointments";
+import { Header } from "./components/Header";
 
 const queryClient = new QueryClient();
 
@@ -26,6 +27,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <Header />
           <Routes>
             <Route path="/" element={<Index />} />
             <Route path="/auth" element={<AuthPortal />} />

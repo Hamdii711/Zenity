@@ -1,13 +1,31 @@
 import { MadeWithDyad } from "@/components/made-with-dyad";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { showError, showSuccess } from "@/utils/toast";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+import { Calendar, Clock, LogOut, PlusCircle, Scissors, Store } from "lucide-react";
+
+type Appointment = {
+  id: string;
+  appointment_time: string;
+  status: string;
+  salons: { name: string; id: string; } | null;
+  services: { name: string; } | null;
+  staff_members: { name: string; } | null;
+};
 
 const Index = () => {
   const { session, profile, salon, signOut, loading } = useAuth();
   const navigate = useNavigate();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loadingAppointments, setLoadingAppointments] = useState(true);
 
   useEffect(() => {
     if (loading) return;
@@ -20,10 +38,43 @@ const Index = () => {
       } else {
         navigate('/salon/onboarding');
       }
+    } else if (profile?.role === 'client') {
+      fetchAppointments();
     }
   }, [session, profile, salon, loading, navigate]);
 
-  if (loading || !session || profile?.role === 'salon') {
+  const fetchAppointments = async () => {
+    if (!session?.user) return;
+    setLoadingAppointments(true);
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("*, salons(id, name), services(name), staff_members(name)")
+      .eq("client_id", session.user.id)
+      .order("appointment_time", { ascending: false });
+
+    if (error) {
+      showError("Erreur lors de la récupération de vos rendez-vous.");
+    } else {
+      setAppointments(data as Appointment[]);
+    }
+    setLoadingAppointments(false);
+  };
+
+  const handleCancelAppointment = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'cancelled' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible d'annuler le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous annulé.");
+      fetchAppointments(); // Refresh the list
+    }
+  };
+
+  if (loading || !session || profile?.role !== 'client') {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col space-y-3">
@@ -37,20 +88,86 @@ const Index = () => {
     );
   }
 
-  // At this point, we assume the user is a client
+  const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
+  const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100">
-      <div className="text-center p-8 bg-white rounded-lg shadow-md">
-        <h1 className="text-4xl font-bold mb-4">Bienvenue sur Zenity</h1>
-        <p className="text-xl text-gray-600 mb-2">
-          Bonjour, {profile?.full_name || session.user.email} !
-        </p>
-        <p className="text-md text-gray-500 mb-6">
-          Prêt(e) à réserver votre prochain moment de détente ?
-        </p>
-        <Button onClick={signOut}>Se déconnecter</Button>
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
+      <div className="max-w-4xl mx-auto">
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Bonjour, {profile?.full_name} !</h1>
+            <p className="text-md text-gray-600 mt-1">Bienvenue sur votre espace personnel.</p>
+          </div>
+          <div className="flex items-center gap-2 mt-4 sm:mt-0">
+            <Button asChild>
+              <Link to="/salons"><PlusCircle className="mr-2 h-4 w-4" />Nouveau RDV</Link>
+            </Button>
+            <Button onClick={signOut} variant="outline">
+              <LogOut className="mr-2 h-4 w-4" />
+              Se déconnecter
+            </Button>
+          </div>
+        </header>
+
+        <main className="space-y-8">
+          <Card>
+            <CardHeader><CardTitle>Mes prochains rendez-vous</CardTitle></CardHeader>
+            <CardContent>
+              {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
+                upcomingAppointments.length > 0 ? (
+                  <ul className="space-y-4">
+                    {upcomingAppointments.map(app => (
+                      <li key={app.id} className="p-4 border rounded-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-grow">
+                          <div className="flex items-center gap-2"><Store className="h-4 w-4 text-gray-500" /><p>{app.salons?.name}</p></div>
+                          <div className="flex items-center gap-2"><Scissors className="h-4 w-4 text-gray-500" /><p>{app.services?.name}</p></div>
+                          <div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
+                          <div className="flex items-center gap-2"><Clock className="h-4 w-4 text-gray-500" /><p>{format(new Date(app.appointment_time), "HH:mm")}</p></div>
+                        </div>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Non</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-center text-gray-500 py-8">Vous n'avez aucun rendez-vous à venir.</p>
+              }
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Historique des rendez-vous</CardTitle></CardHeader>
+            <CardContent>
+              {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
+                pastAppointments.length > 0 ? (
+                  <ul className="space-y-3">
+                    {pastAppointments.slice(0, 5).map(app => (
+                      <li key={app.id} className={`p-3 border rounded-md flex justify-between items-center ${app.status === 'cancelled' ? 'bg-red-50 text-gray-500' : ''}`}>
+                        <div>
+                          <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                          <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                        </div>
+                        {app.status === 'cancelled' ? <span className="text-sm font-semibold text-red-600">Annulé</span> : 
+                          <Button asChild variant="secondary" size="sm"><Link to={`/salon/${app.salons?.id}`}>Réserver à nouveau</Link></Button>
+                        }
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-center text-gray-500 py-8">Votre historique est vide.</p>
+              }
+            </CardContent>
+          </Card>
+        </main>
+        <MadeWithDyad />
       </div>
-      <MadeWithDyad />
     </div>
   );
 };

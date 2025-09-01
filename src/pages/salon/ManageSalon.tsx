@@ -6,6 +6,7 @@ import { PhotoManager } from "@/components/salon/PhotoManager";
 import { SalonSettings } from "@/components/salon/SalonSettings";
 import { SpecialClosingDays } from "@/components/salon/SpecialClosingDays";
 import { ManageServices } from "@/components/salon/ManageServices";
+import { ManageStaff } from "@/components/salon/ManageStaff";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -24,9 +25,10 @@ const ManageSalon = () => {
         <h1 className="text-3xl font-bold text-gray-900 mb-6">Gérer {salon.name}</h1>
 
         <Tabs defaultValue="info" className="w-full">
-          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-5">
+          <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6">
             <TabsTrigger value="info">Informations</TabsTrigger>
             <TabsTrigger value="services">Services</TabsTrigger>
+            <TabsTrigger value="team">Équipe</TabsTrigger>
             <TabsTrigger value="hours">Horaires</TabsTrigger>
             <TabsTrigger value="photos">Photos</TabsTrigger>
             <TabsTrigger value="settings">Paramètres</TabsTrigger>
@@ -36,6 +38,9 @@ const ManageSalon = () => {
           </TabsContent>
           <TabsContent value="services" className="mt-6">
             <ManageServices />
+          </TabsContent>
+           <TabsContent value="team" className="mt-6">
+            <ManageStaff />
           </TabsContent>
           <TabsContent value="hours" className="mt-6 space-y-6">
             <OpeningHoursForm />

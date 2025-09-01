@@ -19,6 +19,8 @@ type Salon = {
   postal_code: string;
   country: string;
   logo_url: string;
+  is_active: boolean;
+  category: string | null;
 };
 
 type AuthContextType = {

@@ -6,16 +6,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Building, Clock, MapPin, Phone, Scissors, CalendarX2 } from "lucide-react";
+import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User } from "lucide-react";
 import { BookingPromptDialog } from "@/components/BookingPromptDialog";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 
-type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; };
+type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; };
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
 type Category = { id: string; name: string; services: Service[]; };
 type OpeningHour = { day_of_week: number; open_time: string; close_time: string; is_closed: boolean; };
 type ClosingDay = { date: string; reason: string | null; };
+type StaffMember = { id: string; name: string; title: string | null; avatar_url: string | null };
 
 const daysOfWeek = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
@@ -26,6 +27,7 @@ const PublicSalonPage = () => {
     const [categories, setCategories] = useState<Category[]>([]);
     const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
     const [closingDays, setClosingDays] = useState<ClosingDay[]>([]);
+    const [staff, setStaff] = useState<StaffMember[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isBookingPromptOpen, setBookingPromptOpen] = useState(false);
@@ -43,14 +45,15 @@ const PublicSalonPage = () => {
             }
             setSalon(salonData);
 
-            const [catRes, srvRes, hoursRes, closingDaysRes] = await Promise.all([
+            const [catRes, srvRes, hoursRes, closingDaysRes, staffRes] = await Promise.all([
                 supabase.from("service_categories").select("*").eq("salon_id", salonId),
                 supabase.from("services").select("*").eq("salon_id", salonId),
                 supabase.from("opening_hours").select("*").eq("salon_id", salonId),
-                supabase.from("special_closing_days").select("*").eq("salon_id", salonId)
+                supabase.from("special_closing_days").select("*").eq("salon_id", salonId),
+                supabase.from("staff_members").select("*").eq("salon_id", salonId)
             ]);
 
-            if (catRes.error || srvRes.error || hoursRes.error || closingDaysRes.error) {
+            if (catRes.error || srvRes.error || hoursRes.error || closingDaysRes.error || staffRes.error) {
                 setError("Erreur lors de la récupération des informations du salon.");
             } else {
                 const groupedServices = catRes.data.map(cat => ({
@@ -60,6 +63,7 @@ const PublicSalonPage = () => {
                 setCategories(groupedServices);
                 setOpeningHours(hoursRes.data.sort((a, b) => a.day_of_week - b.day_of_week));
                 setClosingDays(closingDaysRes.data);
+                setStaff(staffRes.data);
             }
             setLoading(false);
         };
@@ -91,6 +95,7 @@ const PublicSalonPage = () => {
                     </Avatar>
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">{salon.name}</h1>
+                        {salon.category && <p className="text-lg text-primary font-medium">{salon.category}</p>}
                         {fullAddress && <p className="text-gray-600 mt-1 flex items-center"><MapPin className="h-4 w-4 mr-2" />{fullAddress}</p>}
                         {salon.phone_number && <p className="text-gray-600 mt-1 flex items-center"><Phone className="h-4 w-4 mr-2" />{salon.phone_number}</p>}
                     </div>
@@ -119,6 +124,23 @@ const PublicSalonPage = () => {
                             )) : <p className="text-gray-500">Aucune prestation n'est proposée pour le moment.</p>}
                         </CardContent>
                     </Card>
+                    {staff.length > 0 && (
+                        <Card>
+                            <CardHeader><CardTitle className="flex items-center"><Users className="h-5 w-5 mr-2" />Notre équipe</CardTitle></CardHeader>
+                            <CardContent className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                                {staff.map(member => (
+                                    <div key={member.id} className="text-center">
+                                        <Avatar className="h-20 w-20 mx-auto">
+                                            <AvatarImage src={member.avatar_url || undefined} />
+                                            <AvatarFallback><User /></AvatarFallback>
+                                        </Avatar>
+                                        <p className="font-semibold mt-2">{member.name}</p>
+                                        <p className="text-sm text-gray-500">{member.title}</p>
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    )}
                 </div>
                 <div className="space-y-6">
                     <Card>

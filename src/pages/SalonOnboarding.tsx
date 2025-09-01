@@ -14,6 +14,7 @@ import { Loader2 } from "lucide-react";
 
 const onboardingSchema = z.object({
   name: z.string().min(2, { message: "Le nom du salon est requis." }),
+  category: z.string().optional(),
   phone_number: z.string().optional(),
   address_line: z.string().optional(),
   city: z.string().optional(),
@@ -37,6 +38,7 @@ const SalonOnboarding = () => {
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
       name: "",
+      category: "",
       phone_number: "",
       address_line: "",
       city: "",
@@ -70,6 +72,7 @@ const SalonOnboarding = () => {
       const { error: insertError } = await supabase.from("salons").insert({
         user_id: user.id,
         name: values.name,
+        category: values.category,
         phone_number: values.phone_number,
         address_line: values.address_line,
         city: values.city,
@@ -107,6 +110,19 @@ const SalonOnboarding = () => {
                     <FormLabel>Nom du salon</FormLabel>
                     <FormControl>
                       <Input placeholder="Mon Super Salon" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Catégorie</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Salon de coiffure, Institut de beauté..." {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

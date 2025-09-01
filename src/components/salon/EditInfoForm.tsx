@@ -14,6 +14,7 @@ import { Loader2, Building } from "lucide-react";
 
 const editInfoSchema = z.object({
   name: z.string().min(2, { message: "Le nom du salon est requis." }),
+  category: z.string().optional(),
   phone_number: z.string().optional(),
   address_line: z.string().optional(),
   city: z.string().optional(),
@@ -30,6 +31,7 @@ export const EditInfoForm = () => {
     resolver: zodResolver(editInfoSchema),
     defaultValues: {
       name: salon?.name || "",
+      category: salon?.category || "",
       phone_number: salon?.phone_number || "",
       address_line: salon?.address_line || "",
       city: salon?.city || "",
@@ -46,13 +48,11 @@ export const EditInfoForm = () => {
       const file = values.logo?.[0];
 
       if (file) {
-        // Delete old logo if it exists
         if (salon.logo_url) {
           const oldLogoPath = salon.logo_url.split('/').slice(-2).join('/');
           await supabase.storage.from("salon_logos").remove([oldLogoPath]);
         }
 
-        // Upload new logo
         const filePath = `${user.id}/${Date.now()}_${file.name}`;
         const { error: uploadError } = await supabase.storage.from("salon_logos").upload(filePath, file);
         if (uploadError) throw uploadError;
@@ -61,10 +61,10 @@ export const EditInfoForm = () => {
         logoUrl = urlData.publicUrl;
       }
 
-      const { name, phone_number, address_line, city, postal_code, country } = values;
+      const { name, category, phone_number, address_line, city, postal_code, country } = values;
       const { error } = await supabase
         .from("salons")
-        .update({ name, phone_number, address_line, city, postal_code, country, logo_url: logoUrl })
+        .update({ name, category, phone_number, address_line, city, postal_code, country, logo_url: logoUrl })
         .eq("id", salon.id);
 
       if (error) throw error;
@@ -112,6 +112,17 @@ export const EditInfoForm = () => {
                 <FormItem>
                   <FormLabel>Nom du salon</FormLabel>
                   <FormControl><Input {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Catégorie</FormLabel>
+                  <FormControl><Input placeholder="Salon de coiffure, Institut de beauté..." {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}

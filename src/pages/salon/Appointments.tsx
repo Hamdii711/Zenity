@@ -44,7 +44,10 @@ const SalonAppointments = () => {
     }
   }, [salon]);
 
-  const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) >= new Date());
+  const upcomingAppointments = appointments
+    .filter(a => new Date(a.appointment_time) >= new Date())
+    .sort((a, b) => new Date(a.appointment_time).getTime() - new Date(b.appointment_time).getTime());
+    
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) < new Date());
 
   return (

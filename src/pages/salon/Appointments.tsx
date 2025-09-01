@@ -10,7 +10,13 @@ import { AppointmentTable } from "@/components/salon/AppointmentTable";
 import { showError } from "@/utils/toast";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
 type Appointment = {
   id: string;
@@ -24,6 +30,8 @@ type Appointment = {
   staff_member_id: string;
 };
 
+const ITEMS_PER_PAGE = 20;
+
 const SalonAppointments = () => {
   const { salon } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -33,6 +41,8 @@ const SalonAppointments = () => {
   const [selectedStaffId, setSelectedStaffId] = useState("all");
   const [upcomingSort, setUpcomingSort] = useState<"asc" | "desc">("asc");
   const [pastSort, setPastSort] = useState<"asc" | "desc">("desc");
+  const [upcomingCurrentPage, setUpcomingCurrentPage] = useState(1);
+  const [pastCurrentPage, setPastCurrentPage] = useState(1);
 
   const fetchAppointments = async () => {
     if (!salon) return;
@@ -54,6 +64,11 @@ const SalonAppointments = () => {
       fetchAppointments();
     }
   }, [salon]);
+
+  useEffect(() => {
+    setUpcomingCurrentPage(1);
+    setPastCurrentPage(1);
+  }, [searchTerm, selectedServiceId, selectedStaffId]);
 
   const servicesList = useMemo(() => {
     const services = appointments.map(app => ({ id: app.service_id, name: app.services?.name }));
@@ -95,6 +110,19 @@ const SalonAppointments = () => {
         return pastSort === 'desc' ? timeB - timeA : timeA - timeB;
       });
   }, [filteredAppointments, pastSort]);
+
+  const upcomingTotalPages = Math.ceil(upcomingAppointments.length / ITEMS_PER_PAGE);
+  const pastTotalPages = Math.ceil(pastAppointments.length / ITEMS_PER_PAGE);
+
+  const paginatedUpcomingAppointments = upcomingAppointments.slice(
+    (upcomingCurrentPage - 1) * ITEMS_PER_PAGE,
+    upcomingCurrentPage * ITEMS_PER_PAGE
+  );
+
+  const paginatedPastAppointments = pastAppointments.slice(
+    (pastCurrentPage - 1) * ITEMS_PER_PAGE,
+    pastCurrentPage * ITEMS_PER_PAGE
+  );
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -158,7 +186,34 @@ const SalonAppointments = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                    <AppointmentTable appointments={upcomingAppointments} onAppointmentUpdate={fetchAppointments} />
+                    <AppointmentTable appointments={paginatedUpcomingAppointments} onAppointmentUpdate={fetchAppointments} />
+                    {upcomingTotalPages > 1 && (
+                      <div className="mt-4 flex justify-center">
+                        <Pagination>
+                          <PaginationContent>
+                            <PaginationItem>
+                              <PaginationPrevious
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setUpcomingCurrentPage(p => Math.max(1, p - 1)) }}
+                                className={upcomingCurrentPage === 1 ? "pointer-events-none opacity-50" : undefined}
+                              />
+                            </PaginationItem>
+                            <PaginationItem>
+                              <span className="px-4 py-2 text-sm">
+                                Page {upcomingCurrentPage} sur {upcomingTotalPages}
+                              </span>
+                            </PaginationItem>
+                            <PaginationItem>
+                              <PaginationNext
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setUpcomingCurrentPage(p => Math.min(upcomingTotalPages, p + 1)) }}
+                                className={upcomingCurrentPage === upcomingTotalPages ? "pointer-events-none opacity-50" : undefined}
+                              />
+                            </PaginationItem>
+                          </PaginationContent>
+                        </Pagination>
+                      </div>
+                    )}
                   </TabsContent>
                   <TabsContent value="past" className="mt-4">
                     <div className="flex justify-end mb-2">
@@ -173,7 +228,34 @@ const SalonAppointments = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                    <AppointmentTable appointments={pastAppointments} onAppointmentUpdate={fetchAppointments} />
+                    <AppointmentTable appointments={paginatedPastAppointments} onAppointmentUpdate={fetchAppointments} />
+                     {pastTotalPages > 1 && (
+                      <div className="mt-4 flex justify-center">
+                        <Pagination>
+                          <PaginationContent>
+                            <PaginationItem>
+                              <PaginationPrevious
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setPastCurrentPage(p => Math.max(1, p - 1)) }}
+                                className={pastCurrentPage === 1 ? "pointer-events-none opacity-50" : undefined}
+                              />
+                            </PaginationItem>
+                            <PaginationItem>
+                              <span className="px-4 py-2 text-sm">
+                                Page {pastCurrentPage} sur {pastTotalPages}
+                              </span>
+                            </PaginationItem>
+                            <PaginationItem>
+                              <PaginationNext
+                                href="#"
+                                onClick={(e) => { e.preventDefault(); setPastCurrentPage(p => Math.min(pastTotalPages, p + 1)) }}
+                                className={pastCurrentPage === pastTotalPages ? "pointer-events-none opacity-50" : undefined}
+                              />
+                            </PaginationItem>
+                          </PaginationContent>
+                        </Pagination>
+                      </div>
+                    )}
                   </TabsContent>
                 </Tabs>
               </>

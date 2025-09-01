@@ -6,14 +6,17 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { User, ShieldOff, MapPin, Calendar, BarChart2, History, CheckCircle, XCircle } from "lucide-react";
+import { User, ShieldOff, MapPin, Calendar, BarChart2, History, Ban, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "../ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../ui/alert-dialog";
+import { showError, showSuccess } from "@/utils/toast";
 
 type Profile = {
   full_name: string;
@@ -41,11 +44,13 @@ type ClientProfileDialogProps = {
 };
 
 export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProfileDialogProps) => {
-  const { salon } = useAuth();
+  const { salon, user } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<AppointmentHistory[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [loadingBlockStatus, setLoadingBlockStatus] = useState(false);
 
   useEffect(() => {
     if (open && clientId && salon) {
@@ -53,13 +58,13 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
       setProfile(null);
       setHistory(null);
       setStats(null);
+      setIsBlocked(false);
 
       const fetchProfileData = async () => {
         const profilePromise = supabase
           .from("profiles")
           .select("full_name, avatar_url, city, created_at")
           .eq("id", clientId)
-          .eq("is_public", true)
           .single();
 
         const historyPromise = supabase.rpc('get_client_history_for_salon', {
@@ -67,12 +72,19 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
           p_salon_id: salon.id,
         });
 
-        const [profileRes, historyRes] = await Promise.all([profilePromise, historyPromise]);
+        const blockStatusPromise = supabase
+          .from("blocked_clients")
+          .select('id')
+          .eq('salon_id', salon.id)
+          .eq('client_id', clientId)
+          .maybeSingle();
 
-        if (profileRes.error) {
-          console.log("Profile is private or does not exist.");
-        } else {
+        const [profileRes, historyRes, blockStatusRes] = await Promise.all([profilePromise, historyPromise, blockStatusPromise]);
+
+        if (profileRes.data) {
           setProfile(profileRes.data);
+        } else {
+           console.log("Could not fetch profile, it might be private.");
         }
 
         if (historyRes.error) {
@@ -82,11 +94,49 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
           setHistory(historyRes.data.history);
         }
 
+        if (blockStatusRes.data) {
+          setIsBlocked(true);
+        }
+
         setLoading(false);
       };
       fetchProfileData();
     }
   }, [clientId, open, salon]);
+
+  const handleBlockClient = async () => {
+    if (!clientId || !salon || !user) return;
+    setLoadingBlockStatus(true);
+    const { error } = await supabase.from("blocked_clients").insert({
+      salon_id: salon.id,
+      client_id: clientId,
+      blocker_id: user.id,
+    });
+    if (error) {
+      showError(error.message);
+    } else {
+      showSuccess("Client bloqué avec succès.");
+      setIsBlocked(true);
+    }
+    setLoadingBlockStatus(false);
+  };
+
+  const handleUnblockClient = async () => {
+    if (!clientId || !salon) return;
+    setLoadingBlockStatus(true);
+    const { error } = await supabase
+      .from("blocked_clients")
+      .delete()
+      .eq('salon_id', salon.id)
+      .eq('client_id', clientId);
+    if (error) {
+      showError(error.message);
+    } else {
+      showSuccess("Client débloqué.");
+      setIsBlocked(false);
+    }
+    setLoadingBlockStatus(false);
+  };
 
   const getStatusBadge = (status: string) => {
     if (status.includes('cancelled')) {
@@ -103,25 +153,15 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
         </DialogHeader>
         {loading ? (
           <div className="space-y-4 py-4">
-            <div className="flex items-center space-x-4">
-              <Skeleton className="h-16 w-16 rounded-full" />
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-[150px]" />
-                <Skeleton className="h-4 w-[200px]" />
-              </div>
-            </div>
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-32 w-full" />
+            <div className="flex items-center space-x-4"><Skeleton className="h-16 w-16 rounded-full" /><div className="space-y-2"><Skeleton className="h-4 w-[150px]" /><Skeleton className="h-4 w-[200px]" /></div></div>
+            <Skeleton className="h-24 w-full" /><Skeleton className="h-32 w-full" />
           </div>
         ) : profile ? (
           <div className="py-4 space-y-6">
             <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback><User /></AvatarFallback>
-              </Avatar>
+              <Avatar className="h-16 w-16"><AvatarImage src={profile.avatar_url || undefined} /><AvatarFallback><User /></AvatarFallback></Avatar>
               <div>
-                <p className="text-lg font-semibold">{profile.full_name}</p>
+                <p className="text-lg font-semibold flex items-center gap-2">{profile.full_name} {isBlocked && <Badge variant="destructive">Bloqué</Badge>}</p>
                 {profile.city && <p className="text-sm text-gray-500 flex items-center mt-1"><MapPin className="h-4 w-4 mr-1.5" /> {profile.city}</p>}
                 {profile.created_at && <p className="text-sm text-gray-500 flex items-center mt-1"><Calendar className="h-4 w-4 mr-1.5" /> Membre depuis {format(new Date(profile.created_at), "MMMM yyyy", { locale: fr })}</p>}
               </div>
@@ -144,24 +184,52 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
                   {history.map((item, index) => (
                     <div key={index} className="flex justify-between items-center text-sm p-2 border-b">
-                      <div>
-                        <p className="font-medium">{item.service_name}</p>
-                        <p className="text-xs text-gray-500">{format(new Date(item.appointment_time), "d MMMM yyyy", { locale: fr })}</p>
-                      </div>
+                      <div><p className="font-medium">{item.service_name}</p><p className="text-xs text-gray-500">{format(new Date(item.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
                       {getStatusBadge(item.status)}
                     </div>
                   ))}
                 </div>
               </div>
             )}
+            
+            <div className="p-4 border-t border-destructive/50 bg-destructive/5 rounded-lg">
+                <h3 className="text-sm font-semibold text-destructive flex items-center"><Ban className="h-4 w-4 mr-2"/>Zone de danger</h3>
+                <p className="text-xs text-destructive/80 mt-1 mb-3">Cette action empêchera le client de prendre de nouveaux rendez-vous dans votre salon.</p>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant={isBlocked ? "secondary" : "destructive"} size="sm" className="w-full">
+                            {isBlocked ? "Débloquer le client" : "Bloquer le client"}
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                {isBlocked ? "Cette action autorisera à nouveau le client à prendre rendez-vous." : "Cette action empêchera ce client de prendre de nouveaux rendez-vous. Il ne sera pas notifié."}
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                            <AlertDialogAction onClick={isBlocked ? handleUnblockClient : handleBlockClient} disabled={loadingBlockStatus}>
+                                {loadingBlockStatus && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Confirmer
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
+
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center text-center py-8">
             <ShieldOff className="h-12 w-12 text-gray-400 mb-4" />
-            <p className="font-semibold">Profil Privé</p>
-            <p className="text-sm text-gray-500">Ce client a choisi de garder son profil privé.</p>
+            <p className="font-semibold">Profil Privé ou Inconnu</p>
+            <p className="text-sm text-gray-500">Les informations de ce client ne sont pas disponibles.</p>
           </div>
         )}
+        <DialogFooter>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Fermer</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

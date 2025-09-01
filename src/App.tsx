@@ -13,6 +13,7 @@ import SalonOnboarding from "./pages/SalonOnboarding";
 import SalonDashboard from "./pages/salon/Dashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ManageSalon from "./pages/salon/ManageSalon";
+import PublicSalonPage from "./pages/PublicSalonPage";
 
 const queryClient = new QueryClient();
 
@@ -29,6 +30,7 @@ const App = () => (
             <Route path="/login/client" element={<LoginClient />} />
             <Route path="/login/salon" element={<LoginSalon />} />
             <Route path="/salon/onboarding" element={<SalonOnboarding />} />
+            <Route path="/salon/:salonId" element={<PublicSalonPage />} />
             <Route 
               path="/salon/dashboard" 
               element={

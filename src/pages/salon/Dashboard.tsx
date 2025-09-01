@@ -1,7 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, Scissors, Users, LogOut, Settings } from "lucide-react";
+import { Calendar, Scissors, Users, LogOut, Settings, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const SalonDashboard = () => {
@@ -19,10 +19,18 @@ const SalonDashboard = () => {
             <h1 className="text-3xl font-bold text-gray-900">{salon.name}</h1>
             <p className="text-md text-gray-600 mt-1">Bienvenue sur votre tableau de bord.</p>
           </div>
-          <Button onClick={signOut} variant="outline" className="mt-4 sm:mt-0">
-            <LogOut className="mr-2 h-4 w-4" />
-            Se déconnecter
-          </Button>
+          <div className="flex items-center gap-2 mt-4 sm:mt-0">
+            <Button asChild variant="outline">
+              <Link to={`/salon/${salon.id}`} target="_blank" rel="noopener noreferrer">
+                <Eye className="mr-2 h-4 w-4" />
+                Voir ma page
+              </Link>
+            </Button>
+            <Button onClick={signOut} variant="outline">
+              <LogOut className="mr-2 h-4 w-4" />
+              Se déconnecter
+            </Button>
+          </div>
         </header>
 
         <main>

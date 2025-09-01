@@ -1,5 +1,5 @@
 import { useAuth } from "@/context/AuthContext";
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar, Users, LogOut, Settings, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -96,6 +96,11 @@ const SalonDashboard = () => {
                   ) : <p className="text-sm text-gray-500 text-center py-8">Aucun rendez-vous à venir.</p>
                 }
               </CardContent>
+              <CardFooter>
+                <Button asChild className="w-full">
+                  <Link to="/salon/appointments">Voir tous les rendez-vous</Link>
+                </Button>
+              </CardFooter>
             </Card>
 
             <div className="space-y-6">

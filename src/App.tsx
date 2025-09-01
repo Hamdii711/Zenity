@@ -15,6 +15,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ManageSalon from "./pages/salon/ManageSalon";
 import PublicSalonPage from "./pages/PublicSalonPage";
 import Salons from "./pages/Salons";
+import SalonAppointments from "./pages/salon/Appointments";
 
 const queryClient = new QueryClient();
 
@@ -53,6 +54,14 @@ const App = () => (
               element={
                 <ProtectedRoute role="salon">
                   <ManageSalon />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/salon/appointments" 
+              element={
+                <ProtectedRoute role="salon">
+                  <SalonAppointments />
                 </ProtectedRoute>
               } 
             />

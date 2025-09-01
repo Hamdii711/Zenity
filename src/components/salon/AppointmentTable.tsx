@@ -1,0 +1,123 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { supabase } from "@/integrations/supabase/client";
+import { showError, showSuccess } from "@/utils/toast";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
+
+type Appointment = {
+  id: string;
+  appointment_time: string;
+  status: string;
+  profiles: { full_name: string } | null;
+  services: { name: string } | null;
+  staff_members: { name: string } | null;
+};
+
+type AppointmentTableProps = {
+  appointments: Appointment[];
+  onAppointmentUpdate: () => void;
+};
+
+export const AppointmentTable = ({ appointments, onAppointmentUpdate }: AppointmentTableProps) => {
+  const handleCancelAppointment = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'cancelled_by_salon' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible d'annuler le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous annulé.");
+      onAppointmentUpdate();
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'confirmed':
+        return <Badge variant="default">Confirmé</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive">Annulé (Client)</Badge>;
+      case 'cancelled_by_salon':
+        return <Badge variant="destructive">Annulé (Salon)</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Client</TableHead>
+          <TableHead>Prestation</TableHead>
+          <TableHead>Équipe</TableHead>
+          <TableHead>Date & Heure</TableHead>
+          <TableHead>Statut</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {appointments.length > 0 ? (
+          appointments.map((app) => (
+            <TableRow key={app.id}>
+              <TableCell>{app.profiles?.full_name || 'N/A'}</TableCell>
+              <TableCell>{app.services?.name || 'N/A'}</TableCell>
+              <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
+              <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
+              <TableCell>{getStatusBadge(app.status)}</TableCell>
+              <TableCell className="text-right">
+                {app.status === 'confirmed' && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" size="sm">Annuler</Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Cette action est irréversible. Le client sera notifié.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Non</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+              </TableCell>
+            </TableRow>
+          ))
+        ) : (
+          <TableRow>
+            <TableCell colSpan={6} className="h-24 text-center">
+              Aucun rendez-vous à afficher.
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+};

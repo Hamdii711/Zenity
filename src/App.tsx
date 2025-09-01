@@ -9,6 +9,7 @@ import { AuthProvider } from "./context/AuthContext";
 import AuthPortal from "./pages/AuthPortal";
 import LoginClient from "./pages/LoginClient";
 import LoginSalon from "./pages/LoginSalon";
+import SalonOnboarding from "./pages/SalonOnboarding";
 
 const queryClient = new QueryClient();
 
@@ -24,6 +25,7 @@ const App = () => (
             <Route path="/auth" element={<AuthPortal />} />
             <Route path="/login/client" element={<LoginClient />} />
             <Route path="/login/salon" element={<LoginSalon />} />
+            <Route path="/salon/onboarding" element={<SalonOnboarding />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>

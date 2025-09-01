@@ -6,16 +6,20 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const Index = () => {
-  const { session, profile, signOut, loading } = useAuth();
+  const { session, profile, salon, signOut, loading } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!loading && !session) {
-      navigate("/auth");
-    }
-  }, [session, loading, navigate]);
+    if (loading) return;
 
-  if (loading) {
+    if (!session) {
+      navigate("/auth");
+    } else if (profile?.role === 'salon' && !salon) {
+      navigate('/salon/onboarding');
+    }
+  }, [session, profile, salon, loading, navigate]);
+
+  if (loading || (profile?.role === 'salon' && !salon)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col space-y-3">
@@ -42,9 +46,16 @@ const Index = () => {
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100">
       <div className="text-center p-8 bg-white rounded-lg shadow-md">
         <h1 className="text-4xl font-bold mb-4">Bienvenue sur Zenity</h1>
-        <p className="text-xl text-gray-600 mb-2">
-          Vous êtes connecté en tant que : {profile.role}
-        </p>
+        {profile.role === 'salon' && salon ? (
+          <div>
+            <h2 className="text-2xl font-semibold">{salon.name}</h2>
+            <p className="text-lg text-gray-600">Vous êtes connecté en tant que salon.</p>
+          </div>
+        ) : (
+          <p className="text-xl text-gray-600 mb-2">
+            Vous êtes connecté en tant que : {profile.role}
+          </p>
+        )}
         <p className="text-md text-gray-500 mb-6">
           Email : {session?.user?.email}
         </p>

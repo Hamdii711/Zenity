@@ -10,6 +10,7 @@ import { AppointmentTable } from "@/components/salon/AppointmentTable";
 import { showError } from "@/utils/toast";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Pagination,
   PaginationContent,
@@ -39,6 +40,7 @@ const SalonAppointments = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState("all");
   const [selectedStaffId, setSelectedStaffId] = useState("all");
+  const [showCancelled, setShowCancelled] = useState(false);
   const [upcomingSort, setUpcomingSort] = useState<"asc" | "desc">("asc");
   const [pastSort, setPastSort] = useState<"asc" | "desc">("desc");
   const [upcomingCurrentPage, setUpcomingCurrentPage] = useState(1);
@@ -68,7 +70,7 @@ const SalonAppointments = () => {
   useEffect(() => {
     setUpcomingCurrentPage(1);
     setPastCurrentPage(1);
-  }, [searchTerm, selectedServiceId, selectedStaffId]);
+  }, [searchTerm, selectedServiceId, selectedStaffId, showCancelled]);
 
   const servicesList = useMemo(() => {
     const services = appointments.map(app => ({ id: app.service_id, name: app.services?.name }));
@@ -87,9 +89,10 @@ const SalonAppointments = () => {
       const clientMatch = searchTerm === "" || app.profiles?.full_name?.toLowerCase().includes(searchTerm.toLowerCase());
       const serviceMatch = selectedServiceId === "all" || app.service_id === selectedServiceId;
       const staffMatch = selectedStaffId === "all" || app.staff_member_id === selectedStaffId;
-      return clientMatch && serviceMatch && staffMatch;
+      const statusMatch = showCancelled || (app.status !== 'cancelled' && app.status !== 'cancelled_by_salon');
+      return clientMatch && serviceMatch && staffMatch && statusMatch;
     });
-  }, [appointments, searchTerm, selectedServiceId, selectedStaffId]);
+  }, [appointments, searchTerm, selectedServiceId, selectedStaffId, showCancelled]);
 
   const upcomingAppointments = useMemo(() => {
     return filteredAppointments
@@ -167,6 +170,12 @@ const SalonAppointments = () => {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="flex items-center space-x-2 mb-4">
+                  <Checkbox id="show-cancelled" checked={showCancelled} onCheckedChange={(checked) => setShowCancelled(!!checked)} />
+                  <label htmlFor="show-cancelled" className="text-sm font-medium">
+                    Afficher les rendez-vous annulés
+                  </label>
                 </div>
                 <Tabs defaultValue="upcoming">
                   <TabsList>

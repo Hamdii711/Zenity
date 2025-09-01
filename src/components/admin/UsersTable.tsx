@@ -5,11 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Trash2, Ban, CheckCircle2 } from "lucide-react";
+import { MoreHorizontal, Trash2, Ban, CheckCircle2, Shield, User } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { UserData } from "@/pages/admin/Dashboard";
+import { useAuth } from "@/context/AuthContext";
 
 type AdminUsersTableProps = {
   users: UserData[];
@@ -17,9 +18,10 @@ type AdminUsersTableProps = {
 };
 
 export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) => {
+  const { user: currentUser } = useAuth();
   const [isAlertOpen, setAlertOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
-  const [actionType, setActionType] = useState<"blockProfile" | "unblockProfile" | "blockSalon" | "unblockSalon" | "delete">("delete");
+  const [actionType, setActionType] = useState<"blockProfile" | "unblockProfile" | "blockSalon" | "unblockSalon" | "delete" | "promoteAdmin" | "demoteClient">("delete");
 
   const handleActionClick = (user: UserData, action: typeof actionType) => {
     setSelectedUser(user);
@@ -36,31 +38,41 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
     switch (actionType) {
       case "blockProfile":
       case "unblockProfile":
-        const newProfileStatus = actionType === "blockProfile";
-        const { error: profileError } = await supabase.from("profiles").update({ is_active: !newProfileStatus }).eq("id", selectedUser.id);
+        const isBlocking = actionType === "blockProfile";
+        const { error: profileError } = await supabase.from("profiles").update({ is_active: !isBlocking }).eq("id", selectedUser.id);
         error = profileError;
-        successMessage = `Profil ${newProfileStatus ? 'bloqué' : 'débloqué'}.`;
+        successMessage = `Profil ${isBlocking ? 'bloqué' : 'débloqué'}.`;
         break;
       
       case "blockSalon":
       case "unblockSalon":
         if (!selectedUser.salon_id) return;
-        const newSalonStatus = actionType === "blockSalon";
-        const { error: salonError } = await supabase.from("salons").update({ is_active: !newSalonStatus }).eq("id", selectedUser.salon_id);
+        const isDisablingSalon = actionType === "blockSalon";
+        const { error: salonError } = await supabase.from("salons").update({ is_active: !isDisablingSalon }).eq("id", selectedUser.salon_id);
         error = salonError;
-        successMessage = `Salon ${newSalonStatus ? 'désactivé' : 'activé'}.`;
+        successMessage = `Salon ${isDisablingSalon ? 'désactivé' : 'activé'}.`;
+        break;
+
+      case "promoteAdmin":
+        const { error: promoteError } = await supabase.rpc('set_user_role', { p_user_id: selectedUser.id, p_new_role: 'admin' });
+        error = promoteError;
+        successMessage = `${selectedUser.full_name} est maintenant administrateur.`;
+        break;
+
+      case "demoteClient":
+        const { error: demoteError } = await supabase.rpc('set_user_role', { p_user_id: selectedUser.id, p_new_role: 'client' });
+        error = demoteError;
+        successMessage = `${selectedUser.full_name} est maintenant un client.`;
         break;
 
       case "delete":
-        // Note: Deleting from auth.users requires service_role key, best done in an edge function.
-        // For now, we'll just deactivate the profile as a safer alternative.
         showError("La suppression n'est pas implémentée. Veuillez bloquer l'utilisateur à la place.");
         break;
     }
 
     if (error) {
       showError(error.message);
-    } else {
+    } else if (successMessage) {
       showSuccess(successMessage);
       onUserUpdate();
     }
@@ -73,6 +85,14 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
       case 'admin': return <Badge variant="destructive">Admin</Badge>;
       case 'salon': return <Badge variant="secondary">Salon</Badge>;
       default: return <Badge variant="outline">Client</Badge>;
+    }
+  };
+
+  const getAlertDescription = () => {
+    switch (actionType) {
+      case 'promoteAdmin': return `L'utilisateur ${selectedUser?.full_name} aura un accès complet au panneau d'administration.`;
+      case 'demoteClient': return `L'utilisateur ${selectedUser?.full_name} perdra son accès au panneau d'administration.`;
+      default: return "Cette action va modifier le statut de l'utilisateur/salon.";
     }
   };
 
@@ -102,7 +122,7 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
                   {user.is_active ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Ban className="h-4 w-4 text-red-500" />}
                   <span className="text-xs">{user.is_active ? 'Actif' : 'Bloqué'}</span>
                 </div>
-                {user.role === 'salon' && (
+                {user.role === 'salon' && user.salon_id && (
                   <div className="flex items-center gap-2 mt-1">
                     {user.salon_is_active ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Ban className="h-4 w-4 text-red-500" />}
                     <span className="text-xs">Salon {user.salon_is_active ? 'Actif' : 'Inactif'}</span>
@@ -113,10 +133,15 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
               <TableCell className="text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
+                    <Button variant="ghost" className="h-8 w-8 p-0" disabled={user.id === currentUser?.id}><MoreHorizontal className="h-4 w-4" /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {user.role !== 'admin' ?
+                      <DropdownMenuItem onClick={() => handleActionClick(user, "promoteAdmin")}><Shield className="mr-2 h-4 w-4" />Promouvoir en Admin</DropdownMenuItem> :
+                      <DropdownMenuItem onClick={() => handleActionClick(user, "demoteClient")}><User className="mr-2 h-4 w-4" />Rétrograder en Client</DropdownMenuItem>
+                    }
                     <DropdownMenuSeparator />
                     {user.is_active ? 
                       <DropdownMenuItem onClick={() => handleActionClick(user, "blockProfile")}><Ban className="mr-2 h-4 w-4" />Bloquer le profil</DropdownMenuItem> :
@@ -141,9 +166,7 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Cette action va modifier le statut de l'utilisateur/salon.
-            </AlertDialogDescription>
+            <AlertDialogDescription>{getAlertDescription()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>

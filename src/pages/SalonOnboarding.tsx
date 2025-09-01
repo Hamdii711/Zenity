@@ -7,7 +7,6 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { showError, showSuccess } from "@/utils/toast";
@@ -16,7 +15,10 @@ import { Loader2 } from "lucide-react";
 const onboardingSchema = z.object({
   name: z.string().min(2, { message: "Le nom du salon est requis." }),
   phone_number: z.string().optional(),
-  address: z.string().optional(),
+  address_line: z.string().optional(),
+  city: z.string().optional(),
+  postal_code: z.string().optional(),
+  country: z.string().optional(),
   logo: z.any().optional(),
 });
 
@@ -26,7 +28,6 @@ const SalonOnboarding = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Redirect if user is not a salon or not logged in
     if (!user || profile?.role !== 'salon') {
       navigate('/');
     }
@@ -37,7 +38,10 @@ const SalonOnboarding = () => {
     defaultValues: {
       name: "",
       phone_number: "",
-      address: "",
+      address_line: "",
+      city: "",
+      postal_code: "",
+      country: "",
     },
   });
 
@@ -67,14 +71,17 @@ const SalonOnboarding = () => {
         user_id: user.id,
         name: values.name,
         phone_number: values.phone_number,
-        address: values.address,
+        address_line: values.address_line,
+        city: values.city,
+        postal_code: values.postal_code,
+        country: values.country,
         logo_url: logoUrl,
       });
 
       if (insertError) throw insertError;
 
       showSuccess("Profil de votre salon créé avec succès !");
-      window.location.reload(); // Reload to update auth context and redirect correctly
+      window.location.reload();
     } catch (error: any) {
       showError(error.error_description || error.message);
     } finally {
@@ -120,12 +127,53 @@ const SalonOnboarding = () => {
               />
               <FormField
                 control={form.control}
-                name="address"
+                name="address_line"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Adresse</FormLabel>
                     <FormControl>
-                      <Input placeholder="123 Rue de la Beauté, 75001 Paris" {...field} />
+                      <Input placeholder="123 Rue de la Beauté" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Ville</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Paris" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="postal_code"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Code Postal</FormLabel>
+                      <FormControl>
+                        <Input placeholder="75001" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+               <FormField
+                control={form.control}
+                name="country"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Pays</FormLabel>
+                    <FormControl>
+                      <Input placeholder="France" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

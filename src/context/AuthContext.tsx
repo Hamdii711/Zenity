@@ -14,7 +14,10 @@ type Salon = {
   user_id: string;
   name: string;
   phone_number: string;
-  address: string;
+  address_line: string;
+  city: string;
+  postal_code: string;
+  country: string;
   logo_url: string;
 };
 

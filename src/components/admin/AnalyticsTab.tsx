@@ -55,7 +55,7 @@ export const AnalyticsTab = () => {
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>
-      <ChartCard title="Rendez-vous confirmés (30 derniers jours)">
+      <ChartCard title="Rendez-vous confirmés (30 prochains jours)">
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={formattedAppointments}>
             <CartesianGrid strokeDasharray="3 3" />
@@ -63,7 +63,7 @@ export const AnalyticsTab = () => {
             <YAxis allowDecimals={false} />
             <Tooltip />
             <Legend />
-            <Line type="monotone" dataKey="count" name="RDV confirmés" stroke="#82ca9d" />
+            <Line type="monotone" dataKey="count" name="RDV à venir" stroke="#82ca9d" />
           </LineChart>
         </ResponsiveContainer>
       </ChartCard>

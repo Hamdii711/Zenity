@@ -16,6 +16,9 @@ type Appointment = {
   profiles: { full_name: string; email: string; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
+  duration_minutes: number;
+  staff_member_id: string;
+  salon_id: string;
 };
 
 const SalonAppointments = () => {
@@ -26,14 +29,30 @@ const SalonAppointments = () => {
   const fetchAppointments = async () => {
     if (!salon) return;
     setLoading(true);
+    
+    // We can't use the RPC function anymore as it doesn't return all the needed fields.
+    // We'll do a direct query instead.
     const { data, error } = await supabase
-      .rpc('get_salon_appointments', { p_salon_id: salon.id });
+      .from("appointments")
+      .select(`
+        id,
+        appointment_time,
+        status,
+        duration_minutes,
+        staff_member_id,
+        salon_id,
+        profiles ( full_name, email, phone_number ),
+        services ( name, price, duration_minutes ),
+        staff_members ( name )
+      `)
+      .eq("salon_id", salon.id)
+      .order("appointment_time", { ascending: false });
 
     if (error) {
       showError("Erreur lors de la récupération des rendez-vous.");
       console.error(error);
     } else {
-      setAppointments(data as Appointment[]);
+      setAppointments(data as unknown as Appointment[]);
     }
     setLoading(false);
   };

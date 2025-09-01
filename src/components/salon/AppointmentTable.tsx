@@ -33,6 +33,9 @@ type Appointment = {
   profiles: { full_name: string; email: string; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
+  duration_minutes: number;
+  staff_member_id: string;
+  salon_id: string;
 };
 
 type AppointmentTableProps = {
@@ -128,6 +131,7 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
         appointment={selectedAppointment}
         open={!!selectedAppointment}
         onOpenChange={(isOpen) => !isOpen && setSelectedAppointment(null)}
+        onAppointmentUpdate={onAppointmentUpdate}
       />
     </>
   );

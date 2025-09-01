@@ -17,7 +17,7 @@ serve(async (req) => {
       throw new Error("L'ID de l'utilisateur est manquant.");
     }
 
-    // 1. Créer un client Supabase pour vérifier les droits de l'appelant (l'admin)
+    // 1. Create a client to verify the caller's (admin's) rights
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       throw new Error("En-tête d'autorisation manquant.");
@@ -34,33 +34,52 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Authentification de l'admin échouée." }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // 2. Vérifier si l'appelant est bien un admin
+    // 2. Verify if the caller is an admin
     const { data: isAdmin, error: isAdminError } = await supabaseClient.rpc('is_admin');
     if (isAdminError || !isAdmin) {
       return new Response(JSON.stringify({ error: "Permission refusée." }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // 3. Créer un client admin avec les droits de service pour générer la session
+    // 3. Create an admin client with service role rights
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    const { data: targetUser, error: targetUserError } = await supabaseAdmin.auth.admin.getUserById(targetUserId);
-    if (targetUserError || !targetUser) {
+    const { data: targetUserData, error: targetUserError } = await supabaseAdmin.auth.admin.getUserById(targetUserId);
+    if (targetUserError || !targetUserData.user) {
         throw new Error("Utilisateur cible non trouvé.");
     }
-
-    // 4. Générer un lien magique pour obtenir les tokens de session
-    const { data, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
-      type: 'magiclink',
-      email: targetUser.user.email!,
-    });
-    if (linkError) {
-      throw linkError;
+    const targetUserEmail = targetUserData.user.email;
+    if (!targetUserEmail) {
+        throw new Error("L'utilisateur cible n'a pas d'email.");
     }
 
-    // 5. Enregistrer l'action dans le journal d'audit
+    // 4. Generate a magic link to get a one-time token
+    const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
+      type: 'magiclink',
+      email: targetUserEmail,
+    });
+    if (linkError || !linkData.properties.email_otp) {
+      throw new Error("Impossible de générer le token d'impersonation.");
+    }
+    const token = linkData.properties.email_otp;
+
+    // 5. Use the token to get a session for the target user
+    const { data: sessionData, error: otpError } = await supabaseAdmin.auth.verifyOtp({
+        email: targetUserEmail,
+        token: token,
+        type: 'magiclink'
+    });
+
+    if (otpError) {
+        throw new Error(`Erreur de vérification du token: ${otpError.message}`);
+    }
+    if (!sessionData.session) {
+        throw new Error("La vérification du token a échoué, session non créée.");
+    }
+
+    // 6. Log the action in the audit log
     await supabaseAdmin.rpc('log_admin_action', {
       p_actor_id: adminUser.id,
       p_action: 'user.impersonated',
@@ -68,8 +87,8 @@ serve(async (req) => {
       p_target_type: 'profile'
     });
 
-    // 6. Renvoyer les tokens de la nouvelle session
-    return new Response(JSON.stringify(data.properties), {
+    // 7. Return the new session
+    return new Response(JSON.stringify(sessionData.session), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 200,
     });

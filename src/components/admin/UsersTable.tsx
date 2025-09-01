@@ -46,11 +46,15 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
       });
 
       if (functionError) {
-        throw new Error(functionError.message || "L'opération a échoué.");
+        const errorMessage = functionError.context?.error?.message || functionError.message;
+        throw new Error(errorMessage || "L'opération a échoué.");
       }
       
       if (!data || !data.access_token || !data.refresh_token) {
-        throw new Error("Réponse invalide du serveur d'impersonation.");
+        if (data && data.error) {
+            throw new Error(data.error);
+        }
+        throw new Error("Réponse invalide du serveur d'impersonation. La fonction n'a pas retourné de session valide.");
       }
 
       const { access_token, refresh_token } = data;

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Table,
   TableBody,
@@ -23,13 +24,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
 
 type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
   profiles: { full_name: string } | null;
-  services: { name: string } | null;
+  services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
 };
 
@@ -39,6 +41,8 @@ type AppointmentTableProps = {
 };
 
 export const AppointmentTable = ({ appointments, onAppointmentUpdate }: AppointmentTableProps) => {
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
       .from("appointments")
@@ -67,57 +71,64 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
   };
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Client</TableHead>
-          <TableHead>Prestation</TableHead>
-          <TableHead>Équipe</TableHead>
-          <TableHead>Date & Heure</TableHead>
-          <TableHead>Statut</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {appointments.length > 0 ? (
-          appointments.map((app) => (
-            <TableRow key={app.id}>
-              <TableCell>{app.profiles?.full_name || 'N/A'}</TableCell>
-              <TableCell>{app.services?.name || 'N/A'}</TableCell>
-              <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
-              <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
-              <TableCell>{getStatusBadge(app.status)}</TableCell>
-              <TableCell className="text-right">
-                {app.status === 'confirmed' && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" size="sm">Annuler</Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Cette action est irréversible. Le client sera notifié.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Non</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Client</TableHead>
+            <TableHead>Prestation</TableHead>
+            <TableHead>Équipe</TableHead>
+            <TableHead>Date & Heure</TableHead>
+            <TableHead>Statut</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {appointments.length > 0 ? (
+            appointments.map((app) => (
+              <TableRow key={app.id} onClick={() => setSelectedAppointment(app)} className="cursor-pointer hover:bg-muted/50">
+                <TableCell>{app.profiles?.full_name || 'N/A'}</TableCell>
+                <TableCell>{app.services?.name || 'N/A'}</TableCell>
+                <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
+                <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
+                <TableCell>{getStatusBadge(app.status)}</TableCell>
+                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                  {app.status === 'confirmed' && (
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="destructive" size="sm">Annuler</Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            Cette action est irréversible. Le client sera notifié.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Non</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={6} className="h-24 text-center">
+                Aucun rendez-vous à afficher.
               </TableCell>
             </TableRow>
-          ))
-        ) : (
-          <TableRow>
-            <TableCell colSpan={6} className="h-24 text-center">
-              Aucun rendez-vous à afficher.
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
+          )}
+        </TableBody>
+      </Table>
+      <AppointmentDetailsDialog
+        appointment={selectedAppointment}
+        open={!!selectedAppointment}
+        onOpenChange={(isOpen) => !isOpen && setSelectedAppointment(null)}
+      />
+    </>
   );
 };

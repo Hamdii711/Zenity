@@ -14,7 +14,7 @@ type Appointment = {
   appointment_time: string;
   status: string;
   profiles: { full_name: string } | null;
-  services: { name: string } | null;
+  services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
 };
 

@@ -12,6 +12,7 @@ import LoginSalon from "./pages/LoginSalon";
 import SalonOnboarding from "./pages/SalonOnboarding";
 import SalonDashboard from "./pages/salon/Dashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ManageSalon from "./pages/salon/ManageSalon";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +34,14 @@ const App = () => (
               element={
                 <ProtectedRoute role="salon">
                   <SalonDashboard />
+                </ProtectedRoute>
+              } 
+            />
+            <Route 
+              path="/salon/manage" 
+              element={
+                <ProtectedRoute role="salon">
+                  <ManageSalon />
                 </ProtectedRoute>
               } 
             />

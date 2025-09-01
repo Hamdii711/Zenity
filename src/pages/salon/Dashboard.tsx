@@ -1,7 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, Scissors, Users, LogOut } from "lucide-react";
+import { Calendar, Scissors, Users, LogOut, Settings } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const SalonDashboard = () => {
   const { salon, signOut } = useAuth();
@@ -28,40 +29,37 @@ const SalonDashboard = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Calendar className="mr-2 h-5 w-5" />
-                  Rendez-vous
-                </CardTitle>
+                <CardTitle className="flex items-center"><Calendar className="mr-2 h-5 w-5" />Rendez-vous</CardTitle>
                 <CardDescription>Gérez votre planning et vos réservations.</CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-500">Prochainement disponible.</p>
-              </CardContent>
+              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Scissors className="mr-2 h-5 w-5" />
-                  Services
-                </CardTitle>
+                <CardTitle className="flex items-center"><Scissors className="mr-2 h-5 w-5" />Services</CardTitle>
                 <CardDescription>Ajoutez et modifiez vos prestations.</CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-gray-500">Prochainement disponible.</p>
-              </CardContent>
+              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
             </Card>
 
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center">
-                  <Users className="mr-2 h-5 w-5" />
-                  Clients
-                </CardTitle>
+                <CardTitle className="flex items-center"><Users className="mr-2 h-5 w-5" />Clients</CardTitle>
                 <CardDescription>Consultez votre base de données clients.</CardDescription>
               </CardHeader>
+              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
+            </Card>
+
+            <Card className="md:col-span-2 lg:col-span-1">
+              <CardHeader>
+                <CardTitle className="flex items-center"><Settings className="mr-2 h-5 w-5" />Gérer mon salon</CardTitle>
+                <CardDescription>Modifiez les informations, horaires et photos.</CardDescription>
+              </CardHeader>
               <CardContent>
-                <p className="text-sm text-gray-500">Prochainement disponible.</p>
+                <Button asChild className="w-full">
+                  <Link to="/salon/manage">Accéder à la gestion</Link>
+                </Button>
               </CardContent>
             </Card>
           </div>

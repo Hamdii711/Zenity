@@ -5,15 +5,18 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { User, ShieldOff } from "lucide-react";
+import { User, ShieldOff, MapPin, Calendar } from "lucide-react";
+import { format } from "date-fns";
+import { fr } from "date-fns/locale";
 
 type Profile = {
   full_name: string;
   avatar_url: string | null;
+  city: string | null;
+  created_at: string;
 };
 
 type ClientProfileDialogProps = {
@@ -33,7 +36,7 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
       const fetchProfile = async () => {
         const { data, error } = await supabase
           .from("profiles")
-          .select("full_name, avatar_url")
+          .select("full_name, avatar_url, city, created_at")
           .eq("id", clientId)
           .eq("is_public", true)
           .single();
@@ -56,9 +59,10 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
         </DialogHeader>
         {loading ? (
           <div className="flex items-center space-x-4 py-4">
-            <Skeleton className="h-12 w-12 rounded-full" />
+            <Skeleton className="h-16 w-16 rounded-full" />
             <div className="space-y-2">
-              <Skeleton className="h-4 w-[250px]" />
+              <Skeleton className="h-4 w-[150px]" />
+              <Skeleton className="h-4 w-[200px]" />
             </div>
           </div>
         ) : profile ? (
@@ -67,7 +71,19 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
               <AvatarImage src={profile.avatar_url || undefined} />
               <AvatarFallback><User /></AvatarFallback>
             </Avatar>
-            <p className="text-lg font-semibold">{profile.full_name}</p>
+            <div>
+              <p className="text-lg font-semibold">{profile.full_name}</p>
+              {profile.city && (
+                <p className="text-sm text-gray-500 flex items-center mt-1">
+                  <MapPin className="h-4 w-4 mr-1.5" /> {profile.city}
+                </p>
+              )}
+              {profile.created_at && (
+                 <p className="text-sm text-gray-500 flex items-center mt-1">
+                   <Calendar className="h-4 w-4 mr-1.5" /> Membre depuis {format(new Date(profile.created_at), "MMMM yyyy", { locale: fr })}
+                 </p>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center text-center py-8">

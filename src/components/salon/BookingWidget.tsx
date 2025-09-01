@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, CheckCircle } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
-import { addMinutes, format, startOfDay } from "date-fns";
+import { addMinutes, format, startOfDay, isToday } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BookingPromptDialog } from "@/components/BookingPromptDialog";
 
@@ -104,6 +104,27 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
       setLoadingSlots(true);
 
       const dateStr = format(selectedDate, "yyyy-MM-dd");
+
+      const { data: absence, error: absenceError } = await supabase
+        .from("staff_absences")
+        .select("id")
+        .eq("staff_member_id", selectedStaff.id)
+        .eq("absence_date", dateStr)
+        .maybeSingle();
+
+      if (absenceError) {
+        showError("Erreur lors de la vérification des absences du personnel.");
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+
+      if (absence) {
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+      
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);
 
@@ -117,8 +138,8 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
         .from("appointments")
         .select("appointment_time, duration_minutes")
         .eq("staff_member_id", selectedStaff.id)
-        .gte("appointment_time", `${dateStr}T00:00:00Z`)
-        .lt("appointment_time", `${dateStr}T23:59:59Z`);
+        .gte("appointment_time", startOfDay(selectedDate).toISOString())
+        .lt("appointment_time", addMinutes(startOfDay(selectedDate), 24 * 60).toISOString());
 
       if (error) {
         showError("Erreur lors de la récupération des disponibilités.");
@@ -134,8 +155,19 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
       const slots: Date[] = [];
       const [openH, openM] = hours.open_time.split(':').map(Number);
       const [closeH, closeM] = hours.close_time.split(':').map(Number);
-      let currentTime = new Date(selectedDate);
-      currentTime.setHours(openH, openM, 0, 0);
+      
+      const now = new Date();
+      let startTime = new Date(selectedDate);
+      startTime.setHours(openH, openM, 0, 0);
+
+      if (isToday(selectedDate) && now > startTime) {
+        startTime = now;
+        const minutes = startTime.getMinutes();
+        const roundedMinutes = Math.ceil(minutes / 15) * 15;
+        startTime.setMinutes(roundedMinutes, 0, 0);
+      }
+
+      let currentTime = startTime;
       const endTime = new Date(selectedDate);
       endTime.setHours(closeH, closeM, 0, 0);
 

@@ -5,16 +5,16 @@ import { Calendar, Users, Settings, Eye, Euro, CalendarCheck } from "lucide-reac
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { format, startOfDay, addDays } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Appointment = {
   id: string;
   appointment_time: string;
-  profiles: { full_name: string } | null;
-  services: { name: string } | null;
-  staff_members: { name: string } | null;
+  client_name: string | null;
+  service_name: string | null;
+  staff_name: string | null;
 };
 
 const SalonDashboard = () => {
@@ -28,17 +28,10 @@ const SalonDashboard = () => {
       if (!salon) return;
       setLoading(true);
 
-      const today = startOfDay(new Date());
-      const tomorrow = startOfDay(addDays(new Date(), 1));
+      const todayStr = format(new Date(), 'yyyy-MM-dd');
 
       const appointmentsPromise = supabase
-        .from("appointments")
-        .select("id, appointment_time, profiles(full_name), services(name), staff_members(name)")
-        .eq("salon_id", salon.id)
-        .eq("status", "confirmed")
-        .gte("appointment_time", today.toISOString())
-        .lt("appointment_time", tomorrow.toISOString())
-        .order("appointment_time", { ascending: true });
+        .rpc('get_appointments_for_day', { p_salon_id: salon.id, p_date: todayStr });
 
       const staffCountPromise = supabase
         .from("staff_members")
@@ -137,10 +130,10 @@ const SalonDashboard = () => {
                               </div>
                               <div className="min-w-0 flex-1 py-1.5">
                                 <div className="text-sm text-gray-800">
-                                  <span className="font-semibold">{app.services?.name}</span> pour <span className="font-semibold">{app.profiles?.full_name}</span>
+                                  <span className="font-semibold">{app.service_name}</span> pour <span className="font-semibold">{app.client_name}</span>
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
-                                  avec {app.staff_members?.name}
+                                  avec {app.staff_name}
                                 </div>
                               </div>
                             </div>

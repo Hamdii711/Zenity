@@ -7,7 +7,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { showError, showSuccess } from "@/utils/toast";
 import { Loader2, AlertCircle } from "lucide-react";
@@ -20,9 +20,23 @@ const daySchema = z.object({
   open_time: z.string().nullable(),
   close_time: z.string().nullable(),
   is_closed: z.boolean(),
-}).refine(data => data.is_closed || (data.open_time && data.close_time), {
-  message: "Les heures sont requises si le jour est ouvert.",
-  path: ["open_time"],
+}).superRefine((data, ctx) => {
+  if (!data.is_closed) {
+    if (!data.open_time || data.open_time.trim() === '') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Requis",
+        path: ['open_time']
+      });
+    }
+    if (!data.close_time || data.close_time.trim() === '') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Requis",
+        path: ['close_time']
+      });
+    }
+  }
 });
 
 const hoursSchema = z.object({
@@ -46,7 +60,7 @@ export const OpeningHoursForm = () => {
     },
   });
 
-  const { fields } = useFieldArray({ control: form.control, name: "hours" });
+  const { fields, replace } = useFieldArray({ control: form.control, name: "hours" });
 
   useEffect(() => {
     const fetchHours = async () => {
@@ -54,17 +68,32 @@ export const OpeningHoursForm = () => {
       const { data, error } = await supabase.from("opening_hours").select("*").eq("salon_id", salon.id);
       if (error) {
         showError("Erreur lors de la récupération des horaires.");
-      } else if (data && data.length > 0) {
-        const newHours = form.getValues('hours').map(day => {
-          const dbDay = data.find(d => d.day_of_week === day.day_of_week);
-          return dbDay ? { ...dbDay, open_time: dbDay.open_time?.substring(0,5), close_time: dbDay.close_time?.substring(0,5) } : day;
+      } else if (data) {
+        const hoursData = daysOfWeek.map((_, index) => ({
+          day_of_week: index,
+          open_time: "09:00",
+          close_time: "18:00",
+          is_closed: index === 0 || index === 6,
+        }));
+
+        data.forEach(dbDay => {
+          const dayIndex = dbDay.day_of_week;
+          if (dayIndex >= 0 && dayIndex < 7) {
+            const isClosed = dbDay.is_closed === true;
+            hoursData[dayIndex].is_closed = isClosed;
+            hoursData[dayIndex].open_time = !isClosed ? (dbDay.open_time?.substring(0, 5) || "09:00") : null;
+            hoursData[dayIndex].close_time = !isClosed ? (dbDay.close_time?.substring(0, 5) || "18:00") : null;
+          }
         });
-        form.reset({ hours: newHours });
+
+        replace(hoursData);
       }
       setLoading(false);
     };
-    fetchHours();
-  }, [salon, form]);
+    if (salon) {
+      fetchHours();
+    }
+  }, [salon]);
 
   const onSubmit = async (values: z.infer<typeof hoursSchema>) => {
     if (!salon || !user) return;
@@ -107,13 +136,27 @@ export const OpeningHoursForm = () => {
                   <FormField
                     control={form.control}
                     name={`hours.${index}.open_time`}
-                    render={({ field }) => <FormItem><FormControl><Input type="time" {...field} value={field.value || ""} disabled={form.watch(`hours.${index}.is_closed`)} /></FormControl></FormItem>}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input type="time" {...field} value={field.value || ""} disabled={form.watch(`hours.${index}.is_closed`)} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
                   <span>-</span>
                   <FormField
                     control={form.control}
                     name={`hours.${index}.close_time`}
-                    render={({ field }) => <FormItem><FormControl><Input type="time" {...field} value={field.value || ""} disabled={form.watch(`hours.${index}.is_closed`)} /></FormControl></FormItem>}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input type="time" {...field} value={field.value || ""} disabled={form.watch(`hours.${index}.is_closed`)} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
                 </div>
                 <div className="flex items-center gap-2 ml-auto">
@@ -123,7 +166,21 @@ export const OpeningHoursForm = () => {
                     render={({ field }) => (
                       <FormItem className="flex items-center space-x-2">
                         <FormControl>
-                          <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                          <Checkbox 
+                            checked={field.value} 
+                            onCheckedChange={(checked) => {
+                              const isClosing = !!checked;
+                              field.onChange(isClosing);
+                              if (isClosing) {
+                                form.setValue(`hours.${index}.open_time`, null);
+                                form.setValue(`hours.${index}.close_time`, null);
+                                form.clearErrors([`hours.${index}.open_time`, `hours.${index}.close_time`]);
+                              } else {
+                                form.setValue(`hours.${index}.open_time`, '09:00');
+                                form.setValue(`hours.${index}.close_time`, '18:00');
+                              }
+                            }}
+                          />
                         </FormControl>
                         <FormLabel>Fermé</FormLabel>
                       </FormItem>
@@ -132,7 +189,7 @@ export const OpeningHoursForm = () => {
                 </div>
               </div>
             ))}
-            {form.formState.errors.hours && <p className="text-sm font-medium text-destructive flex items-center"><AlertCircle className="h-4 w-4 mr-2"/>Veuillez remplir les heures pour tous les jours ouverts.</p>}
+            
             <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
               {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Enregistrer les horaires

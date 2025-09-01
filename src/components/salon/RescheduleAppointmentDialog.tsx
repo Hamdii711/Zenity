@@ -67,6 +67,21 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
 
     const calculateSlots = async () => {
       setLoadingSlots(true);
+
+      const dateStr = format(selectedDate, "yyyy-MM-dd");
+      const { data: absence } = await supabase
+        .from("staff_absences")
+        .select("id")
+        .eq("staff_member_id", appointment.staff_member_id)
+        .eq("absence_date", dateStr)
+        .maybeSingle();
+
+      if (absence) {
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);
       if (!hours || hours.is_closed) {
@@ -79,7 +94,7 @@ export const RescheduleAppointmentDialog = ({ appointment, open, onOpenChange, o
         .from("appointments")
         .select("appointment_time, duration_minutes")
         .eq("staff_member_id", appointment.staff_member_id)
-        .neq("id", appointment.id) // Exclude the current appointment
+        .neq("id", appointment.id)
         .gte("appointment_time", startOfDay(selectedDate).toISOString())
         .lt("appointment_time", addMinutes(startOfDay(selectedDate), 24 * 60).toISOString());
 

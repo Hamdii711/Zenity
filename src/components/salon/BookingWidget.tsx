@@ -176,9 +176,7 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
         if (slotEnd > endTime) break;
 
         const isOverlapping = busySlots.some(busy =>
-          (currentTime >= busy.start && currentTime < busy.end) ||
-          (slotEnd > busy.start && slotEnd <= busy.end) ||
-          (currentTime <= busy.start && slotEnd >= busy.end)
+          (currentTime < busy.end && slotEnd > busy.start)
         );
 
         if (!isOverlapping) {

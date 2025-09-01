@@ -5,7 +5,7 @@ import { Calendar, Users, Settings, Eye, Euro, CalendarCheck } from "lucide-reac
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { format } from "date-fns";
+import { format, startOfDay, endOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { showError, showSuccess } from "@/utils/toast";
@@ -27,12 +27,11 @@ type Appointment = {
   id: string;
   appointment_time: string;
   client_id: string;
-  client_name: string | null;
-  service_name: string | null;
-  staff_name: string | null;
   service_id: string;
   staff_member_id: string;
-  duration_minutes: number;
+  profiles: { full_name: string | null } | null;
+  services: { name: string | null; duration_minutes: number } | null;
+  staff_members: { name: string | null } | null;
 };
 
 type RescheduleAppointment = {
@@ -56,12 +55,17 @@ const SalonDashboard = () => {
     if (!salon) return;
     setLoading(true);
 
-    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const todayStart = startOfDay(new Date()).toISOString();
+    const todayEnd = endOfDay(new Date()).toISOString();
 
-    const appointmentsPromise = supabase.rpc('get_appointments_for_day', {
-      p_salon_id: salon.id,
-      p_date: todayStr,
-    });
+    const appointmentsPromise = supabase
+      .from('appointments')
+      .select('*, profiles!client_id(full_name), services(name, duration_minutes), staff_members(name)')
+      .eq('salon_id', salon.id)
+      .eq('status', 'confirmed')
+      .gte('appointment_time', todayStart)
+      .lte('appointment_time', todayEnd)
+      .order('appointment_time', { ascending: true });
 
     const staffCountPromise = supabase
       .from("staff_members")
@@ -177,10 +181,10 @@ const SalonDashboard = () => {
                               </div>
                               <div className="min-w-0 flex-1 py-1.5">
                                 <div className="text-sm text-gray-800">
-                                  <span className="font-semibold">{app.service_name}</span> pour <button onClick={() => setViewingClientId(app.client_id)} className="font-semibold hover:underline cursor-pointer">{app.client_name}</button>
+                                  <span className="font-semibold">{app.services?.name}</span> pour <button onClick={() => setViewingClientId(app.client_id)} className="font-semibold hover:underline cursor-pointer">{app.profiles?.full_name}</button>
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
-                                  avec {app.staff_name}
+                                  avec {app.staff_members?.name}
                                 </div>
                               </div>
                               <div className="flex-shrink-0 self-center space-x-2">
@@ -189,8 +193,8 @@ const SalonDashboard = () => {
                                   appointment_time: app.appointment_time,
                                   service_id: app.service_id,
                                   staff_member_id: app.staff_member_id,
-                                  profiles: { full_name: app.client_name },
-                                  services: { name: app.service_name, duration_minutes: app.duration_minutes }
+                                  profiles: { full_name: app.profiles?.full_name || null },
+                                  services: { name: app.services?.name || null, duration_minutes: app.services?.duration_minutes || 0 }
                                 })}>Déplacer</Button>
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>

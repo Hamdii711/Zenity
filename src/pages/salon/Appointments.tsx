@@ -24,7 +24,7 @@ type Appointment = {
   appointment_time: string;
   client_id: string;
   status: string;
-  profiles: { full_name: string; email: string; phone_number: string | null; } | null;
+  profiles: { full_name: string; email: string | null; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
   service_id: string;
@@ -100,7 +100,7 @@ const SalonAppointments = () => {
       .sort((a, b) => {
         const timeA = new Date(a.appointment_time).getTime();
         const timeB = new Date(b.appointment_time).getTime();
-        return upcomingSort === 'asc' ? timeA - timeB : timeB - timeA;
+        return upcomingSort === 'asc' ? timeA - timeB : timeB - a;
       });
   }, [filteredAppointments, upcomingSort]);
 

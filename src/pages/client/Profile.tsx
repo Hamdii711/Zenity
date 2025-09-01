@@ -116,12 +116,10 @@ const ClientProfile = () => {
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
-      .from("appointments")
-      .update({ status: 'cancelled' })
-      .eq("id", appointmentId);
+      .rpc('cancel_appointment', { p_appointment_id: appointmentId });
 
     if (error) {
-      showError("Impossible d'annuler le rendez-vous.");
+      showError("Impossible d'annuler le rendez-vous: " + error.message);
     } else {
       showSuccess("Rendez-vous annulé.");
       fetchAppointments();

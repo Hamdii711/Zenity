@@ -19,11 +19,12 @@ import { Loader2 } from "lucide-react";
 
 export const SalonSettings = () => {
   const { salon } = useAuth();
-  const [loading, setLoading] = useState(false);
+  const [loadingStatus, setLoadingStatus] = useState(false);
+  const [loadingVisibility, setLoadingVisibility] = useState(false);
 
   const handleStatusChange = async () => {
     if (!salon) return;
-    setLoading(true);
+    setLoadingStatus(true);
     const newStatus = !salon.is_active;
     const { error } = await supabase
       .from("salons")
@@ -36,7 +37,25 @@ export const SalonSettings = () => {
       showSuccess(`Établissement ${newStatus ? 'rouvert' : 'fermé'}.`);
       setTimeout(() => window.location.reload(), 1500);
     }
-    setLoading(false);
+    setLoadingStatus(false);
+  };
+
+  const handleVisibilityChange = async () => {
+    if (!salon) return;
+    setLoadingVisibility(true);
+    const newVisibility = !salon.is_public;
+    const { error } = await supabase
+      .from("salons")
+      .update({ is_public: newVisibility })
+      .eq("id", salon.id);
+
+    if (error) {
+      showError(error.message);
+    } else {
+      showSuccess(`Visibilité changée en : ${newVisibility ? 'Public' : 'Privé'}.`);
+      setTimeout(() => window.location.reload(), 1500);
+    }
+    setLoadingVisibility(false);
   };
 
   return (
@@ -45,7 +64,40 @@ export const SalonSettings = () => {
         <CardTitle>Zone de danger</CardTitle>
         <CardDescription>Ces actions peuvent avoir un impact majeur. Soyez prudent.</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border rounded-md">
+          <div>
+            <h3 className="font-bold">Visibilité du salon</h3>
+            <p className="text-sm text-gray-500">
+              Actuellement : 
+              <span className={`font-semibold ${salon?.is_public ? "text-green-600" : "text-orange-600"}`}>
+                {salon?.is_public ? " Public" : " Privé"}
+              </span>
+            </p>
+          </div>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant={salon?.is_public ? "secondary" : "default"} className="mt-2 sm:mt-0">
+                {salon?.is_public ? "Rendre Privé" : "Rendre Public"}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Changer la visibilité ?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Un salon <span className="font-bold">privé</span> n'apparaît pas dans la liste publique mais reste accessible via son lien direct.
+                  Un salon <span className="font-bold">public</span> est visible par tous les clients.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                <AlertDialogAction onClick={handleVisibilityChange} disabled={loadingVisibility}>
+                  {loadingVisibility ? <Loader2 className="animate-spin" /> : "Confirmer"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border rounded-md">
           <div>
             <h3 className="font-bold">Statut de l'établissement</h3>
@@ -71,8 +123,8 @@ export const SalonSettings = () => {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Annuler</AlertDialogCancel>
-                <AlertDialogAction onClick={handleStatusChange} disabled={loading}>
-                  {loading ? <Loader2 className="animate-spin" /> : "Confirmer"}
+                <AlertDialogAction onClick={handleStatusChange} disabled={loadingStatus}>
+                  {loadingStatus ? <Loader2 className="animate-spin" /> : "Confirmer"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

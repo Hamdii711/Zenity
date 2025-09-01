@@ -20,6 +20,7 @@ type Salon = {
   country: string;
   logo_url: string;
   is_active: boolean;
+  is_public: boolean;
   category: string | null;
 };
 

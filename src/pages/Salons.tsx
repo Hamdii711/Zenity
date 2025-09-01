@@ -26,7 +26,8 @@ const Salons = () => {
       const { data, error } = await supabase
         .from("salons")
         .select("id, name, category, city, logo_url")
-        .eq("is_active", true);
+        .eq("is_active", true)
+        .eq("is_public", true);
 
       if (error) {
         console.error("Error fetching salons:", error);

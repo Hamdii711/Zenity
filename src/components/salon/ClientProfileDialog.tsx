@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -26,6 +26,7 @@ type Profile = {
 };
 
 type AppointmentHistory = {
+  id: string;
   service_name: string;
   appointment_time: string;
   status: string;
@@ -51,58 +52,61 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
   const [loading, setLoading] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [loadingBlockStatus, setLoadingBlockStatus] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const fetchProfileData = useCallback(async () => {
+    if (!clientId || !salon) return;
+    setLoading(true);
+    setProfile(null);
+    setHistory(null);
+    setStats(null);
+    setIsBlocked(false);
+
+    const profilePromise = supabase
+      .from("profiles")
+      .select("full_name, avatar_url, city, created_at")
+      .eq("id", clientId)
+      .single();
+
+    const historyPromise = supabase.rpc('get_client_history_for_salon', {
+      p_client_id: clientId,
+      p_salon_id: salon.id,
+    });
+
+    const blockStatusPromise = supabase
+      .from("blocked_clients")
+      .select('id')
+      .eq('salon_id', salon.id)
+      .eq('client_id', clientId)
+      .maybeSingle();
+
+    const [profileRes, historyRes, blockStatusRes] = await Promise.all([profilePromise, historyPromise, blockStatusPromise]);
+
+    if (profileRes.data) {
+      setProfile(profileRes.data);
+    } else {
+       console.log("Could not fetch profile, it might be private.");
+    }
+
+    if (historyRes.error) {
+      console.error("Error fetching client history:", historyRes.error);
+    } else {
+      setStats(historyRes.data.stats);
+      setHistory(historyRes.data.history);
+    }
+
+    if (blockStatusRes.data) {
+      setIsBlocked(true);
+    }
+
+    setLoading(false);
+  }, [clientId, salon]);
 
   useEffect(() => {
-    if (open && clientId && salon) {
-      setLoading(true);
-      setProfile(null);
-      setHistory(null);
-      setStats(null);
-      setIsBlocked(false);
-
-      const fetchProfileData = async () => {
-        const profilePromise = supabase
-          .from("profiles")
-          .select("full_name, avatar_url, city, created_at")
-          .eq("id", clientId)
-          .single();
-
-        const historyPromise = supabase.rpc('get_client_history_for_salon', {
-          p_client_id: clientId,
-          p_salon_id: salon.id,
-        });
-
-        const blockStatusPromise = supabase
-          .from("blocked_clients")
-          .select('id')
-          .eq('salon_id', salon.id)
-          .eq('client_id', clientId)
-          .maybeSingle();
-
-        const [profileRes, historyRes, blockStatusRes] = await Promise.all([profilePromise, historyPromise, blockStatusPromise]);
-
-        if (profileRes.data) {
-          setProfile(profileRes.data);
-        } else {
-           console.log("Could not fetch profile, it might be private.");
-        }
-
-        if (historyRes.error) {
-          console.error("Error fetching client history:", historyRes.error);
-        } else {
-          setStats(historyRes.data.stats);
-          setHistory(historyRes.data.history);
-        }
-
-        if (blockStatusRes.data) {
-          setIsBlocked(true);
-        }
-
-        setLoading(false);
-      };
+    if (open) {
       fetchProfileData();
     }
-  }, [clientId, open, salon]);
+  }, [clientId, open, fetchProfileData]);
 
   const handleBlockClient = async () => {
     if (!clientId || !salon || !user) return;
@@ -136,6 +140,22 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
       setIsBlocked(false);
     }
     setLoadingBlockStatus(false);
+  };
+
+  const handleCancelAppointment = async (appointmentId: string) => {
+    setCancellingId(appointmentId);
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'cancelled_by_salon' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible d'annuler le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous annulé.");
+      fetchProfileData(); // Refresh the history
+    }
+    setCancellingId(null);
   };
 
   const getStatusBadge = (status: string) => {
@@ -182,12 +202,37 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
               <div>
                 <h3 className="text-sm font-semibold mb-2 flex items-center"><History className="h-4 w-4 mr-2" />Historique (dans ce salon)</h3>
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
-                  {history.map((item, index) => (
-                    <div key={index} className="flex justify-between items-center text-sm p-2 border-b">
-                      <div><p className="font-medium">{item.service_name}</p><p className="text-xs text-gray-500">{format(new Date(item.appointment_time), "d MMMM yyyy", { locale: fr })}</p></div>
-                      {getStatusBadge(item.status)}
-                    </div>
-                  ))}
+                  {history.map((item) => {
+                    const isUpcoming = new Date(item.appointment_time) > new Date() && item.status === 'confirmed';
+                    return (
+                      <div key={item.id} className="flex justify-between items-center text-sm p-2 border-b">
+                        <div>
+                          <p className="font-medium">{item.service_name}</p>
+                          <p className="text-xs text-gray-500">{format(new Date(item.appointment_time), "d MMMM yyyy", { locale: fr })}</p>
+                        </div>
+                        {isUpcoming ? (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button variant="destructive" size="sm" className="h-7">Annuler</Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                                <AlertDialogDescription>Cette action est irréversible. Le client sera notifié.</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Non</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleCancelAppointment(item.id)} disabled={cancellingId === item.id}>
+                                  {cancellingId === item.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                  Oui, annuler
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        ) : getStatusBadge(item.status)}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

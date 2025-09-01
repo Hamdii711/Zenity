@@ -7,6 +7,8 @@ type Profile = {
   full_name: string;
   avatar_url: string;
   role: "client" | "salon";
+  phone_number: string | null;
+  is_public: boolean;
 };
 
 type Salon = {

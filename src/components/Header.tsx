@@ -1,10 +1,19 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Sparkles, LogIn, LogOut } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Sparkles, LogIn, LogOut, User, LayoutDashboard } from "lucide-react";
 
 export const Header = () => {
-  const { session, signOut } = useAuth();
+  const { session, signOut, profile } = useAuth();
   const location = useLocation();
 
   const authPaths = ["/auth", "/login/client", "/login/salon"];
@@ -19,10 +28,44 @@ export const Header = () => {
         </Link>
         <nav>
           {session ? (
-            <Button onClick={signOut} variant="outline" size="sm">
-              <LogOut className="mr-2 h-4 w-4" />
-              Déconnexion
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={profile?.avatar_url} alt={profile?.full_name} />
+                    <AvatarFallback>
+                      {profile?.full_name ? profile.full_name.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="w-56" align="end" forceMount>
+                <DropdownMenuLabel className="font-normal">
+                  <div className="flex flex-col space-y-1">
+                    <p className="text-sm font-medium leading-none">{profile?.full_name}</p>
+                    <p className="text-xs leading-none text-muted-foreground">
+                      {session.user.email}
+                    </p>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {profile?.role === 'client' && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/client/profile"><User className="mr-2 h-4 w-4" />Mon Profil</Link>
+                  </DropdownMenuItem>
+                )}
+                {profile?.role === 'salon' && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/salon/dashboard"><LayoutDashboard className="mr-2 h-4 w-4" />Tableau de bord</Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={signOut}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Déconnexion
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             !isAuthPage && (
               <Button asChild size="sm">

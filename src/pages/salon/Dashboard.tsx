@@ -5,7 +5,7 @@ import { Calendar, Users, LogOut, Settings, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { format } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -25,7 +25,7 @@ const SalonDashboard = () => {
   useEffect(() => {
     const fetchAppointments = async () => {
       if (!salon) return;
-      const today = new Date().toISOString();
+      const today = startOfDay(new Date()).toISOString();
       const { data, error } = await supabase
         .from("appointments")
         .select("id, appointment_time, profiles(full_name), services(name), staff_members(name)")

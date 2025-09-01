@@ -39,11 +39,11 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
 
   const disabledDays = useMemo(() => {
     const closedDaysOfWeek = openingHours.filter(h => h.is_closed).map(h => h.day_of_week);
-    const specialClosingDates = closingDays.map(d => new Date(d.date));
+    const specialClosingDates = closingDays.map(d => startOfDay(new Date(d.date)));
     return [
       ...specialClosingDates,
       { dayOfWeek: closedDaysOfWeek },
-      { before: new Date() }
+      { before: startOfDay(new Date()) }
     ];
   }, [openingHours, closingDays]);
 
@@ -55,6 +55,15 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
       }
       setLoadingSlots(true);
 
+      const dateStr = format(selectedDate, "yyyy-MM-dd");
+      
+      // Security check: ensure date is not a special closing day
+      if (closingDays.some(d => d.date === dateStr)) {
+        setAvailableSlots([]);
+        setLoadingSlots(false);
+        return;
+      }
+
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);
       if (!hours || hours.is_closed) {
@@ -63,7 +72,6 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
         return;
       }
 
-      const dateStr = format(selectedDate, "yyyy-MM-dd");
       const [absencesRes, appointmentsRes] = await Promise.all([
         supabase.from("staff_absences").select("absence_date").eq("staff_member_id", selectedStaff.id).eq("absence_date", dateStr),
         supabase.from("appointments").select("appointment_time, duration_minutes").eq("staff_member_id", selectedStaff.id).gte("appointment_time", `${dateStr}T00:00:00Z`).lt("appointment_time", `${dateStr}T23:59:59Z`)
@@ -115,7 +123,7 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
     };
 
     calculateSlots();
-  }, [selectedDate, selectedStaff, selectedService, openingHours]);
+  }, [selectedDate, selectedStaff, selectedService, openingHours, closingDays]);
 
   const handleBookAppointment = async (slot: Date) => {
     if (!session || !user) {

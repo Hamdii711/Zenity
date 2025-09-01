@@ -1,7 +1,7 @@
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar, Scissors, Users, LogOut, Settings, Eye } from "lucide-react";
+import { Calendar, Users, LogOut, Settings, Eye } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const SalonDashboard = () => {
@@ -39,14 +39,6 @@ const SalonDashboard = () => {
               <CardHeader>
                 <CardTitle className="flex items-center"><Calendar className="mr-2 h-5 w-5" />Rendez-vous</CardTitle>
                 <CardDescription>Gérez votre planning et vos réservations.</CardDescription>
-              </CardHeader>
-              <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center"><Scissors className="mr-2 h-5 w-5" />Services</CardTitle>
-                <CardDescription>Ajoutez et modifiez vos prestations.</CardDescription>
               </CardHeader>
               <CardContent><p className="text-sm text-gray-500">Prochainement disponible.</p></CardContent>
             </Card>

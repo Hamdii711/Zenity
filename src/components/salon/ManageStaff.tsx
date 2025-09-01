@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { showError, showSuccess } from "@/utils/toast";
 import { Loader2, PlusCircle, Trash2, User } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
+import { ManageStaffAbsencesDialog } from "./ManageStaffAbsencesDialog";
 
 // Schema
 const staffSchema = z.object({
@@ -91,7 +92,7 @@ export const ManageStaff = () => {
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle>Équipe</CardTitle>
-          <CardDescription>Gérez les membres de votre équipe.</CardDescription>
+          <CardDescription>Gérez les membres de votre équipe et leurs absences.</CardDescription>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild><Button><PlusCircle className="mr-2 h-4 w-4" />Ajouter un membre</Button></DialogTrigger>
@@ -123,7 +124,10 @@ export const ManageStaff = () => {
                     <p className="text-sm text-gray-500">{member.title}</p>
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => onDelete(member.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                <div className="flex items-center gap-2">
+                  <ManageStaffAbsencesDialog staffMember={member} />
+                  <Button variant="ghost" size="icon" onClick={() => onDelete(member.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                </div>
               </div>
             ))}
           </div>

@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 type ProtectedRouteProps = {
   children: React.ReactNode;
-  role: "client" | "salon";
+  role: "client" | "salon" | "admin";
 };
 
 const ProtectedRoute = ({ children, role }: ProtectedRouteProps) => {

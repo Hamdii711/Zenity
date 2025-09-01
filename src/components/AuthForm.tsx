@@ -22,6 +22,7 @@ const signUpSchema = z.object({
   fullName: z.string().min(2, { message: "Le nom complet doit contenir au moins 2 caractères." }),
   email: z.string().email({ message: "Veuillez entrer une adresse e-mail valide." }),
   password: z.string().min(6, { message: "Le mot de passe doit contenir au moins 6 caractères." }),
+  phoneNumber: z.string().optional(),
 });
 
 const signInSchema = z.object({
@@ -43,6 +44,7 @@ export const AuthForm = ({ role }: AuthFormProps) => {
       fullName: "",
       email: "",
       password: "",
+      phoneNumber: "",
     },
   });
 
@@ -65,6 +67,7 @@ export const AuthForm = ({ role }: AuthFormProps) => {
           data: {
             full_name: values.fullName,
             role: role,
+            phone_number: values.phoneNumber,
           },
         },
       });
@@ -172,6 +175,19 @@ export const AuthForm = ({ role }: AuthFormProps) => {
                   <FormLabel>Mot de passe</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={signUpForm.control}
+              name="phoneNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Téléphone (optionnel)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="06 12 34 56 78" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

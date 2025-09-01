@@ -30,7 +30,7 @@ type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
-  profiles: { full_name: string } | null;
+  profiles: { full_name: string; email: string; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
 };

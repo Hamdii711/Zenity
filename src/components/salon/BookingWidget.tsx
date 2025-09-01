@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, AlertCircle } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { showError, showSuccess } from "@/utils/toast";
 import { addMinutes, format, startOfDay } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -16,8 +16,6 @@ type Category = { id: string; name: string; services: Service[]; };
 type StaffMember = { id: string; name: string; };
 type OpeningHour = { day_of_week: number; open_time: string; close_time: string; is_closed: boolean; };
 type ClosingDay = { date: string; };
-type Absence = { absence_date: string; };
-type Appointment = { appointment_time: string; duration_minutes: number; };
 
 type BookingWidgetProps = {
   salonId: string;
@@ -31,6 +29,8 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
   const { session, user } = useAuth();
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+  const [availableStaff, setAvailableStaff] = useState<StaffMember[]>([]);
+  const [loadingStaff, setLoadingStaff] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [availableSlots, setAvailableSlots] = useState<Date[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -48,6 +48,47 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
   }, [openingHours, closingDays]);
 
   useEffect(() => {
+    setSelectedDate(undefined);
+    setSelectedStaff(null);
+    setAvailableStaff([]);
+    setAvailableSlots([]);
+  }, [selectedService]);
+
+  useEffect(() => {
+    setSelectedStaff(null);
+    setAvailableSlots([]);
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (!selectedDate) {
+      setAvailableStaff([]);
+      return;
+    }
+    
+    const findAvailableStaff = async () => {
+      setLoadingStaff(true);
+      const dateStr = format(selectedDate, "yyyy-MM-dd");
+
+      const { data: absences, error } = await supabase
+        .from("staff_absences")
+        .select("staff_member_id")
+        .eq("absence_date", dateStr);
+
+      if (error) {
+        showError("Erreur lors de la vérification du personnel disponible.");
+        setAvailableStaff([]);
+      } else {
+        const absentStaffIds = absences.map(a => a.staff_member_id);
+        const available = staff.filter(s => !absentStaffIds.includes(s.id));
+        setAvailableStaff(available);
+      }
+      setLoadingStaff(false);
+    };
+
+    findAvailableStaff();
+  }, [selectedDate, staff]);
+
+  useEffect(() => {
     const calculateSlots = async () => {
       if (!selectedDate || !selectedStaff || !selectedService) {
         setAvailableSlots([]);
@@ -56,40 +97,29 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
       setLoadingSlots(true);
 
       const dateStr = format(selectedDate, "yyyy-MM-dd");
-      
-      // Security check: ensure date is not a special closing day
-      if (closingDays.some(d => d.date === dateStr)) {
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
-
       const dayOfWeek = selectedDate.getDay();
       const hours = openingHours.find(h => h.day_of_week === dayOfWeek);
+
       if (!hours || hours.is_closed) {
         setAvailableSlots([]);
         setLoadingSlots(false);
         return;
       }
 
-      const [absencesRes, appointmentsRes] = await Promise.all([
-        supabase.from("staff_absences").select("absence_date").eq("staff_member_id", selectedStaff.id).eq("absence_date", dateStr),
-        supabase.from("appointments").select("appointment_time, duration_minutes").eq("staff_member_id", selectedStaff.id).gte("appointment_time", `${dateStr}T00:00:00Z`).lt("appointment_time", `${dateStr}T23:59:59Z`)
-      ]);
+      const { data: appointments, error } = await supabase
+        .from("appointments")
+        .select("appointment_time, duration_minutes")
+        .eq("staff_member_id", selectedStaff.id)
+        .gte("appointment_time", `${dateStr}T00:00:00Z`)
+        .lt("appointment_time", `${dateStr}T23:59:59Z`);
 
-      if (absencesRes.error || appointmentsRes.error) {
+      if (error) {
         showError("Erreur lors de la récupération des disponibilités.");
         setLoadingSlots(false);
         return;
       }
 
-      if (absencesRes.data.length > 0) {
-        setAvailableSlots([]);
-        setLoadingSlots(false);
-        return;
-      }
-
-      const busySlots = appointmentsRes.data.map(a => ({
+      const busySlots = appointments.map(a => ({
         start: new Date(a.appointment_time),
         end: addMinutes(new Date(a.appointment_time), a.duration_minutes),
       }));
@@ -115,7 +145,7 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
         if (!isOverlapping) {
           slots.push(new Date(currentTime));
         }
-        currentTime = addMinutes(currentTime, 15); // Check every 15 minutes
+        currentTime = addMinutes(currentTime, 15);
       }
 
       setAvailableSlots(slots);
@@ -123,7 +153,7 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
     };
 
     calculateSlots();
-  }, [selectedDate, selectedStaff, selectedService, openingHours, closingDays]);
+  }, [selectedDate, selectedStaff, selectedService, openingHours]);
 
   const handleBookAppointment = async (slot: Date) => {
     if (!session || !user) {
@@ -158,7 +188,6 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
       <BookingPromptDialog open={isBookingPromptOpen} onOpenChange={setBookingPromptOpen} />
       <CardHeader><CardTitle>Réserver une prestation</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        {/* Step 1: Select Service */}
         <div>
           <label className="font-medium">1. Choisissez une prestation</label>
           <Select onValueChange={val => setSelectedService(JSON.parse(val))}>
@@ -174,23 +203,9 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
           </Select>
         </div>
 
-        {/* Step 2: Select Staff */}
         {selectedService && (
           <div>
-            <label className="font-medium">2. Choisissez un membre de l'équipe</label>
-            <Select onValueChange={val => setSelectedStaff(JSON.parse(val))} disabled={staff.length === 0}>
-              <SelectTrigger><SelectValue placeholder={staff.length > 0 ? "Sélectionner..." : "Aucun membre disponible"} /></SelectTrigger>
-              <SelectContent>
-                {staff.map(s => <SelectItem key={s.id} value={JSON.stringify(s)}>{s.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        {/* Step 3: Select Date */}
-        {selectedStaff && (
-          <div>
-            <label className="font-medium">3. Choisissez une date</label>
+            <label className="font-medium">2. Choisissez une date</label>
             <Calendar
               mode="single"
               selected={selectedDate}
@@ -202,8 +217,21 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
           </div>
         )}
 
-        {/* Step 4: Select Time */}
         {selectedDate && (
+          <div>
+            <label className="font-medium">3. Choisissez un membre de l'équipe</label>
+            {loadingStaff ? <div className="flex items-center p-2"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Recherche...</div> :
+              <Select onValueChange={val => setSelectedStaff(JSON.parse(val))} disabled={availableStaff.length === 0}>
+                <SelectTrigger><SelectValue placeholder={availableStaff.length > 0 ? "Sélectionner..." : "Aucun membre disponible"} /></SelectTrigger>
+                <SelectContent>
+                  {availableStaff.map(s => <SelectItem key={s.id} value={JSON.stringify(s)}>{s.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            }
+          </div>
+        )}
+
+        {selectedStaff && (
           <div>
             <label className="font-medium">4. Choisissez une heure</label>
             {loadingSlots ? <div className="flex justify-center p-4"><Loader2 className="animate-spin" /></div> :
@@ -215,7 +243,7 @@ export const BookingWidget = ({ salonId, categories, staff, openingHours, closin
                     </Button>
                   ))}
                 </div>
-              ) : <p className="text-sm text-center text-gray-500 p-4">Aucun créneau disponible pour cette journée.</p>
+              ) : <p className="text-sm text-center text-gray-500 p-4">Aucun créneau disponible pour ce membre à cette date.</p>
             }
           </div>
         )}

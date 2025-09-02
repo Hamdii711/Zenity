@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { showError, showSuccess } from "@/utils/toast";
-import { format } from "date-fns";
+import { format, addHours, isBefore } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Calendar, Clock, PlusCircle, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
@@ -76,8 +76,8 @@ const Index = () => {
         if (app.status !== 'completed' || ratedIds.has(app.id) || !app.completed_at) {
           return false;
         }
-        const deadline = new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
-        return new Date() <= deadline;
+        const deadline = addHours(new Date(app.completed_at), 24);
+        return isBefore(new Date(), deadline);
       });
 
       if (toRate.length > 0) {
@@ -150,9 +150,8 @@ const Index = () => {
     if (app.status !== 'completed' || ratedAppointmentIds.has(app.id) || !app.completed_at) {
         return false;
     }
-    const completedDate = new Date(app.completed_at);
-    const deadline = new Date(completedDate.getTime() + 24 * 60 * 60 * 1000);
-    return new Date() <= deadline;
+    const deadline = addHours(new Date(app.completed_at), 24);
+    return isBefore(new Date(), deadline);
   });
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');

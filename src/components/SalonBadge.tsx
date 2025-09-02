@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { Check, Star } from "lucide-react";
 
@@ -9,24 +10,34 @@ type SalonBadgeProps = {
 export const SalonBadge = ({ badge, className }: SalonBadgeProps) => {
   if (!badge) return null;
 
+  let icon = null;
+  let tooltipText = "";
+  let badgeClassName = "";
+
   if (badge === "Vérifié") {
-    return (
-      <Badge className={`bg-blue-100 text-blue-800 hover:bg-blue-100 border-blue-200 font-semibold ${className}`}>
-        <Check className="mr-1.5 h-3.5 w-3.5" />
-        {badge}
-      </Badge>
-    );
+    icon = <Check className="h-3.5 w-3.5" />;
+    tooltipText = "Salon Vérifié";
+    badgeClassName = "bg-blue-500 hover:bg-blue-600 text-white";
+  } else if (badge === "Recommandé") {
+    icon = <Star className="h-3.5 w-3.5 fill-white" />;
+    tooltipText = "Salon Recommandé";
+    badgeClassName = "bg-amber-500 hover:bg-amber-600 text-white";
+  } else {
+    return null; // Ne rien afficher pour les autres types de badges
   }
 
-  if (badge === "Recommandé") {
-    return (
-      <Badge className={`bg-amber-100 text-amber-800 hover:bg-amber-100 border-amber-200 font-semibold ${className}`}>
-        <Star className="mr-1.5 h-3.5 w-3.5" />
-        {badge}
-      </Badge>
-    );
-  }
-
-  // Fallback pour d'autres badges
-  return <Badge variant="secondary" className={className}>{badge}</Badge>;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div className={className}>
+          <Badge className={`p-1.5 rounded-full ${badgeClassName}`}>
+            {icon}
+          </Badge>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{tooltipText}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
 };

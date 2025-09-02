@@ -15,6 +15,7 @@ import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppoi
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 import { AppointmentsToRateDialog } from "@/components/client/AppointmentsToRateDialog";
 import { WelcomePopup } from "@/components/WelcomePopup";
+import { ClientAppointmentDetailsDialog } from "@/components/client/ClientAppointmentDetailsDialog";
 
 type Appointment = {
   id: string;
@@ -22,7 +23,7 @@ type Appointment = {
   status: string;
   completed_at: string | null;
   salons: { name: string; id: string; } | null;
-  services: { name: string; duration_minutes: number; } | null;
+  services: { name: string; duration_minutes: number; price: number; } | null;
   staff_members: { name: string; } | null;
   service_id: string;
   staff_member_id: string;
@@ -40,6 +41,7 @@ const Index = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<Appointment | null>(null);
   const [isRateSummaryOpen, setRateSummaryOpen] = useState(false);
   const [isWelcomePopupOpen, setWelcomePopupOpen] = useState(false);
 
@@ -49,7 +51,7 @@ const Index = () => {
     
     const appointmentsPromise = supabase
       .from("appointments")
-      .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
+      .select("*, salons(id, name), services(name, duration_minutes, price), staff_members(name)")
       .eq("client_id", session.user.id)
       .order("appointment_time", { ascending: false });
 
@@ -73,15 +75,10 @@ const Index = () => {
 
       const ratedIds = new Set(fetchedReviews.map(r => r.appointment_id));
       const toRate = fetchedAppointments.filter(app => {
-        // Condition 1: Status must be 'completed'
         if (app.status !== 'completed') return false;
-        // Condition 2: Must not be already rated
         if (ratedIds.has(app.id)) return false;
-        // Condition 3: Appointment time must be in the past
         if (new Date(app.appointment_time) > new Date()) return false;
-        // Condition 4: Must have a completion date
         if (!app.completed_at) return false;
-        // Condition 5: Must be within 24 hours of completion
         const completedTime = new Date(app.completed_at);
         const twentyFourHoursAfterCompletion = new Date(completedTime.getTime() + 24 * 60 * 60 * 1000);
         return new Date() < twentyFourHoursAfterCompletion;
@@ -94,7 +91,6 @@ const Index = () => {
     setLoadingAppointments(false);
   };
 
-  // Effect for redirection and data fetching based on role
   useEffect(() => {
     if (loading) return;
 
@@ -113,7 +109,6 @@ const Index = () => {
     }
   }, [session, profile, salon, loading, navigate]);
 
-  // Effect for one-time welcome popup
   useEffect(() => {
     if (loading || profile?.role !== 'client') return;
 
@@ -154,21 +149,18 @@ const Index = () => {
 
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
   const appointmentsToRate = appointments.filter(app => {
-    // Condition 1: Status must be 'completed'
     if (app.status !== 'completed') return false;
-    // Condition 2: Must not be already rated
     if (ratedAppointmentIds.has(app.id)) return false;
-    // Condition 3: Appointment time must be in the past
     if (new Date(app.appointment_time) > new Date()) return false;
-    // Condition 4: Must have a completion date
     if (!app.completed_at) return false;
-    // Condition 5: Must be within 24 hours of completion
     const completedTime = new Date(app.completed_at);
     const twentyFourHoursAfterCompletion = new Date(completedTime.getTime() + 24 * 60 * 60 * 1000);
     return new Date() < twentyFourHoursAfterCompletion;
   });
-  const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
-  const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
+
+  const nonCancelledAppointments = appointments.filter(a => a.status !== 'cancelled' && a.status !== 'cancelled_by_salon');
+  const upcomingAppointments = nonCancelledAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
+  const pastAppointments = nonCancelledAppointments.filter(a => new Date(a.appointment_time) <= new Date());
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -195,7 +187,7 @@ const Index = () => {
                   <ul className="space-y-4">
                     {upcomingAppointments.map(app => (
                       <li key={app.id} className="p-4 border rounded-lg flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                        <div className="flex-grow space-y-1">
+                        <div className="flex-grow space-y-1 cursor-pointer" onClick={() => setDetailsTarget(app)}>
                           <p className="font-semibold">{app.services?.name}</p>
                           <div className="flex items-center gap-2 text-sm text-gray-500"><Store className="h-4 w-4" /><p>chez {app.salons?.name}</p></div>
                           <div className="flex items-center gap-2 text-sm text-gray-500"><User className="h-4 w-4" /><p>avec {app.staff_members?.name}</p></div>
@@ -232,15 +224,13 @@ const Index = () => {
                 pastAppointments.length > 0 ? (
                   <ul className="space-y-3">
                     {pastAppointments.slice(0, 5).map(app => (
-                      <li key={app.id} className={`p-3 border rounded-md flex justify-between items-center ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
-                        <div>
+                      <li key={app.id} className="p-3 border rounded-md flex justify-between items-center">
+                        <div className="cursor-pointer flex-grow" onClick={() => setDetailsTarget(app)}>
                           <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
                           <p className="text-sm">chez {app.salons?.name}</p>
                           <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                         </div>
-                        {app.status.includes('cancelled') ? <span className="text-sm font-semibold text-red-600">Annulé</span> : 
-                          <Button asChild variant="secondary" size="sm"><Link to={`/salon/${app.salons?.id}`}>Réserver à nouveau</Link></Button>
-                        }
+                        <Button asChild variant="secondary" size="sm"><Link to={`/salon/${app.salons?.id}`}>Réserver à nouveau</Link></Button>
                       </li>
                     ))}
                   </ul>
@@ -274,6 +264,11 @@ const Index = () => {
           setRatingTarget(null);
           fetchClientData();
         }}
+      />
+      <ClientAppointmentDetailsDialog
+        appointment={detailsTarget}
+        open={!!detailsTarget}
+        onOpenChange={(isOpen) => !isOpen && setDetailsTarget(null)}
       />
     </div>
   );

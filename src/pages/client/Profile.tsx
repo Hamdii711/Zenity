@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { StarRating } from "@/components/StarRating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClientAppointmentDetailsDialog } from "@/components/client/ClientAppointmentDetailsDialog";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -73,6 +74,7 @@ const ClientProfile = () => {
   const [detailsTarget, setDetailsTarget] = useState<Appointment | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
   const [averageRating, setAverageRating] = useState(0);
+  const [showCancelled, setShowCancelled] = useState(false);
 
   const fetchAppointmentsAndReviews = async () => {
     if (!user) return;
@@ -193,8 +195,12 @@ const ClientProfile = () => {
     }
   };
 
-  const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
-  const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
+  const filteredAppointments = useMemo(() => {
+    return appointments.filter(app => showCancelled || (app.status !== 'cancelled' && app.status !== 'cancelled_by_salon'));
+  }, [appointments, showCancelled]);
+
+  const upcomingAppointments = filteredAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
+  const pastAppointments = filteredAppointments.filter(a => new Date(a.appointment_time) <= new Date());
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
 
   return (
@@ -316,6 +322,12 @@ const ClientProfile = () => {
                 <CardTitle>Mes rendez-vous</CardTitle>
               </CardHeader>
               <CardContent>
+                <div className="flex items-center space-x-2 mb-4">
+                  <Checkbox id="show-cancelled" checked={showCancelled} onCheckedChange={(checked) => setShowCancelled(!!checked)} />
+                  <label htmlFor="show-cancelled" className="text-sm font-medium">
+                    Afficher les rendez-vous annulés
+                  </label>
+                </div>
                 <h3 className="font-semibold mb-2">Prochains rendez-vous</h3>
                 {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
                   upcomingAppointments.length > 0 ? (
@@ -405,6 +417,12 @@ const ClientProfile = () => {
                 <CardDescription>Retrouvez ici tous vos rendez-vous passés.</CardDescription>
               </CardHeader>
               <CardContent>
+                <div className="flex items-center space-x-2 mb-4">
+                  <Checkbox id="show-cancelled-history" checked={showCancelled} onCheckedChange={(checked) => setShowCancelled(!!checked)} />
+                  <label htmlFor="show-cancelled-history" className="text-sm font-medium">
+                    Afficher les rendez-vous annulés
+                  </label>
+                </div>
               {loadingAppointments ? <Skeleton className="h-48 w-full" /> :
                   pastAppointments.length > 0 ? (
                     <ul className="space-y-3">

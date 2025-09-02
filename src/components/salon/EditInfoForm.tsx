@@ -24,7 +24,7 @@ const editInfoSchema = z.object({
 });
 
 export const EditInfoForm = () => {
-  const { salon, user, refreshAuthData } = useAuth();
+  const { salon, user, updateSalon } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const form = useForm<z.infer<typeof editInfoSchema>>({
@@ -62,14 +62,19 @@ export const EditInfoForm = () => {
       }
 
       const { name, category, phone_number, address_line, city, postal_code, country } = values;
-      const { error } = await supabase
+      const { data: updatedSalon, error } = await supabase
         .from("salons")
         .update({ name, category, phone_number, address_line, city, postal_code, country, logo_url: logoUrl })
-        .eq("id", salon.id);
+        .eq("id", salon.id)
+        .select()
+        .single();
 
       if (error) throw error;
+      
       showSuccess("Informations mises à jour avec succès !");
-      await refreshAuthData();
+      if (updatedSalon) {
+        updateSalon(updatedSalon);
+      }
     } catch (error: any) {
       showError(error.message);
     } finally {

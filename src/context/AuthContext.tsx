@@ -35,6 +35,8 @@ type AuthContextType = {
   loading: boolean;
   signOut: () => Promise<void>;
   refreshAuthData: () => Promise<void>;
+  updateProfile: (newProfileData: Partial<Profile>) => void;
+  updateSalon: (newSalonData: Partial<Salon>) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -110,8 +112,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await supabase.auth.signOut();
   };
 
+  const updateProfile = (newProfileData: Partial<Profile>) => {
+    setProfile(prevProfile => prevProfile ? { ...prevProfile, ...newProfileData } : null);
+  };
+
+  const updateSalon = (newSalonData: Partial<Salon>) => {
+    setSalon(prevSalon => prevSalon ? { ...prevSalon, ...newSalonData } : null);
+  };
+
   return (
-    <AuthContext.Provider value={{ session, user, profile, salon, loading, signOut, refreshAuthData }}>
+    <AuthContext.Provider value={{ session, user, profile, salon, loading, signOut, refreshAuthData, updateProfile, updateSalon }}>
       {children}
     </AuthContext.Provider>
   );

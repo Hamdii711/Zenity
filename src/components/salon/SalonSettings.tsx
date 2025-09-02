@@ -18,7 +18,7 @@ import { showError, showSuccess } from "@/utils/toast";
 import { Loader2 } from "lucide-react";
 
 export const SalonSettings = () => {
-  const { salon, refreshAuthData } = useAuth();
+  const { salon, updateSalon } = useAuth();
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [loadingVisibility, setLoadingVisibility] = useState(false);
 
@@ -26,16 +26,20 @@ export const SalonSettings = () => {
     if (!salon) return;
     setLoadingStatus(true);
     const newStatus = !salon.is_active;
-    const { error } = await supabase
+    const { data: updatedSalon, error } = await supabase
       .from("salons")
       .update({ is_active: newStatus })
-      .eq("id", salon.id);
+      .eq("id", salon.id)
+      .select()
+      .single();
 
     if (error) {
       showError(error.message);
     } else {
       showSuccess(`Établissement ${newStatus ? 'rouvert' : 'fermé'}.`);
-      await refreshAuthData();
+      if (updatedSalon) {
+        updateSalon(updatedSalon);
+      }
     }
     setLoadingStatus(false);
   };
@@ -44,16 +48,20 @@ export const SalonSettings = () => {
     if (!salon) return;
     setLoadingVisibility(true);
     const newVisibility = !salon.is_public;
-    const { error } = await supabase
+    const { data: updatedSalon, error } = await supabase
       .from("salons")
       .update({ is_public: newVisibility })
-      .eq("id", salon.id);
+      .eq("id", salon.id)
+      .select()
+      .single();
 
     if (error) {
       showError(error.message);
     } else {
       showSuccess(`Visibilité changée en : ${newVisibility ? 'Public' : 'Privé'}.`);
-      await refreshAuthData();
+      if (updatedSalon) {
+        updateSalon(updatedSalon);
+      }
     }
     setLoadingVisibility(false);
   };

@@ -39,7 +39,7 @@ type Appointment = {
 };
 
 const ClientProfile = () => {
-  const { profile, user, refreshAuthData } = useAuth();
+  const { profile, user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
@@ -100,14 +100,18 @@ const ClientProfile = () => {
       }
 
       const { full_name, phone_number, city, is_public } = values;
-      const { error } = await supabase
+      const { data: updatedProfile, error } = await supabase
         .from("profiles")
         .update({ full_name, phone_number, city, is_public, avatar_url: avatarUrl })
-        .eq("id", user.id);
+        .eq("id", user.id)
+        .select()
+        .single();
 
       if (error) throw error;
       showSuccess("Profil mis à jour avec succès !");
-      await refreshAuthData();
+      if (updatedProfile) {
+        updateProfile(updatedProfile);
+      }
     } catch (error: any) {
       showError(error.message);
     } finally {

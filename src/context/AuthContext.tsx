@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { showError } from "@/utils/toast";
@@ -51,69 +51,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [salon, setSalon] = useState<Salon | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     localStorage.removeItem('admin-original-session');
     await supabase.auth.signOut();
-  };
+    setSession(null);
+    setUser(null);
+    setProfile(null);
+    setSalon(null);
+  }, []);
 
-  const fetchProfileAndSalon = async (currentUser: User | null) => {
-    if (!currentUser) {
-      setProfile(null);
-      setSalon(null);
-      return { profile: null, salon: null };
-    }
-
-    const { data: profileData } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", currentUser.id)
-      .single();
-    
-    setProfile(profileData as Profile);
-
-    if (profileData?.role === 'salon') {
-      const { data: salonData } = await supabase
-        .from("salons")
-        .select("*")
-        .eq("user_id", currentUser.id)
-        .single();
-      setSalon(salonData as Salon);
-      return { profile: profileData as Profile, salon: salonData as Salon };
-    } else {
-      setSalon(null);
-      return { profile: profileData as Profile, salon: null };
-    }
-  };
-
+  // Effet pour gérer les changements d'état d'authentification de Supabase
   useEffect(() => {
-    const getInitialSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      setSession(session);
-      setUser(session?.user ?? null);
-      await fetchProfileAndSalon(session?.user ?? null);
-      setLoading(false);
-    };
-
-    getInitialSession();
+    setLoading(true);
+    const { data: { session } } = supabase.auth.getSession().then(response => {
+        setSession(response.data.session);
+        setUser(response.data.session?.user ?? null);
+        setLoading(false);
+    });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setLoading(true);
+      async (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
-
-        if (session?.user) {
-          const { profile: fetchedProfile } = await fetchProfileAndSalon(session.user);
-          
-          if (event === 'SIGNED_IN' && fetchedProfile && !fetchedProfile.is_active) {
-            showError("Votre compte a été suspendu. Veuillez contacter le support.");
-            await signOut();
-          }
-        } else {
-          setProfile(null);
-          setSalon(null);
-        }
-        
         setLoading(false);
       }
     );
@@ -123,19 +82,71 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  // **LA CORRECTION EST ICI**
-  // Écoute en temps réel les changements sur le profil de l'utilisateur connecté
+  // Effet pour récupérer les données du profil et du salon lorsque l'utilisateur change
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      setSalon(null);
+      return;
+    }
+
+    let isMounted = true;
+
+    const fetchProfileAndSalon = async () => {
+      const { data: profileData, error: profileError } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", user.id)
+        .single();
+
+      if (profileError || !profileData) {
+        if (isMounted) {
+          setProfile(null);
+          setSalon(null);
+        }
+        return;
+      }
+      
+      if (!profileData.is_active) {
+        showError("Votre compte a été suspendu.");
+        signOut();
+        return;
+      }
+
+      if (isMounted) setProfile(profileData as Profile);
+
+      if (profileData.role === 'salon') {
+        const { data: salonData } = await supabase
+          .from("salons")
+          .select("*")
+          .eq("user_id", user.id)
+          .single();
+        if (isMounted) setSalon(salonData as Salon);
+      } else {
+        if (isMounted) setSalon(null);
+      }
+    };
+
+    fetchProfileAndSalon();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user, signOut]);
+
+  // Effet pour les mises à jour du profil en temps réel (ex: être bloqué pendant une session active)
   useEffect(() => {
     if (!user) return;
 
     const handleProfileUpdate = (payload: any) => {
       const newProfile = payload.new as Profile;
-      if (newProfile.id === user.id && !newProfile.is_active) {
-        showError("Votre compte a été suspendu par un administrateur.");
-        signOut();
-      } else if (newProfile.id === user.id) {
-        // Met à jour le profil local si d'autres informations changent
-        setProfile(newProfile);
+      if (newProfile.id === user.id) {
+        if (!newProfile.is_active) {
+          showError("Votre compte a été suspendu par un administrateur.");
+          signOut();
+        } else {
+          setProfile(newProfile);
+        }
       }
     };
 
@@ -156,12 +167,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [user, signOut]);
 
   const refreshAuthData = async () => {
     setLoading(true);
     const { data: { session } } = await supabase.auth.getSession();
-    await fetchProfileAndSalon(session?.user ?? null);
+    setUser(session?.user ?? null);
     setLoading(false);
   };
 

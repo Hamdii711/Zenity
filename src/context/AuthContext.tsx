@@ -54,21 +54,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const signOut = useCallback(async () => {
     localStorage.removeItem('admin-original-session');
     await supabase.auth.signOut();
-    // State will be cleared by onAuthStateChange
   }, []);
 
   useEffect(() => {
-    // 1. Initial session check
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-    });
-
-    // 2. Listen for auth changes
+    // This effect handles session changes from Supabase
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
+        // If there's no session on initial load, we can stop loading.
+        if (event === 'INITIAL_SESSION' && !session) {
+          setLoading(false);
+        }
       }
     );
 
@@ -77,10 +74,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
-  // Effect to fetch profile and salon data when user state changes
   useEffect(() => {
+    // This effect fetches user-specific data when the user object changes
     if (user) {
-      let isMounted = true;
+      setLoading(true); // Force loading state during fetch
+      
       const fetchProfileAndSalon = async () => {
         const { data: profileData, error: profileError } = await supabase
           .from("profiles")
@@ -89,22 +87,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           .single();
 
         if (profileError || !profileData) {
-          if (isMounted) {
-            setProfile(null);
-            setSalon(null);
-            setLoading(false);
-          }
+          setProfile(null);
+          setSalon(null);
+          setLoading(false);
           return;
         }
         
         if (!profileData.is_active) {
           showError("Votre compte a été suspendu.");
           signOut();
-          if (isMounted) setLoading(false);
+          setLoading(false);
           return;
         }
 
-        if (isMounted) setProfile(profileData as Profile);
+        setProfile(profileData as Profile);
 
         if (profileData.role === 'salon') {
           const { data: salonData } = await supabase
@@ -112,60 +108,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             .select("*")
             .eq("user_id", user.id)
             .single();
-          if (isMounted) setSalon(salonData as Salon);
+          setSalon(salonData as Salon);
         } else {
-          if (isMounted) setSalon(null);
+          setSalon(null);
         }
         
-        if (isMounted) setLoading(false);
+        setLoading(false); // Set loading to false only after all data is fetched
       };
 
       fetchProfileAndSalon();
-
-      return () => {
-        isMounted = false;
-      };
     } else {
-      // No user, not loading anymore
+      // No user, clear all data and finish loading
       setProfile(null);
       setSalon(null);
       setLoading(false);
     }
-  }, [user, signOut]);
-
-  // Real-time profile updates effect
-  useEffect(() => {
-    if (!user) return;
-
-    const handleProfileUpdate = (payload: any) => {
-      const newProfile = payload.new as Profile;
-      if (newProfile.id === user.id) {
-        if (!newProfile.is_active) {
-          showError("Votre compte a été suspendu par un administrateur.");
-          signOut();
-        } else {
-          setProfile(newProfile);
-        }
-      }
-    };
-
-    const channel = supabase
-      .channel('profile-changes')
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'profiles',
-          filter: `id=eq.${user.id}`,
-        },
-        handleProfileUpdate
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [user, signOut]);
 
   const refreshAuthData = async () => {

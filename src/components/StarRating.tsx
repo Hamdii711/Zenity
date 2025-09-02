@@ -5,8 +5,8 @@ type StarRatingProps = {
   rating: number;
   maxRating?: number;
   size?: "sm" | "md" | "lg";
-  showCount?: boolean;
   readonly?: boolean;
+  onRatingChange?: (rating: number) => void;
   className?: string;
 };
 
@@ -14,8 +14,8 @@ export const StarRating = ({
   rating, 
   maxRating = 5, 
   size = "md", 
-  showCount = false,
-  readonly = false,
+  readonly = true,
+  onRatingChange,
   className 
 }: StarRatingProps) => {
   const sizeClasses = {
@@ -29,21 +29,16 @@ export const StarRating = ({
       {Array.from({ length: maxRating }, (_, i) => (
         <Star
           key={i}
+          onClick={() => !readonly && onRatingChange?.(i + 1)}
           className={cn(
             sizeClasses[size],
-            i < Math.floor(rating)
+            !readonly && "cursor-pointer",
+            i < rating
               ? "fill-yellow-400 text-yellow-400"
-              : i < rating
-              ? "fill-yellow-200 text-yellow-400"
               : "text-gray-300"
           )}
         />
       ))}
-      {showCount && (
-        <span className="text-sm text-gray-600 ml-1">
-          {rating > 0 ? rating.toFixed(1) : "Nouveau"}
-        </span>
-      )}
     </div>
   );
 };

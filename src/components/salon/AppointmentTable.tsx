@@ -50,16 +50,16 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [viewingClientId, setViewingClientId] = useState<string | null>(null);
 
-  const handleCancelAppointment = async (appointmentId: string) => {
+  const handleStatusUpdate = async (appointmentId: string, status: 'cancelled_by_salon' | 'completed') => {
     const { error } = await supabase
       .from("appointments")
-      .update({ status: 'cancelled_by_salon' })
+      .update({ status })
       .eq("id", appointmentId);
 
     if (error) {
-      showError("Impossible d'annuler le rendez-vous.");
+      showError("Impossible de mettre à jour le rendez-vous.");
     } else {
-      showSuccess("Rendez-vous annulé.");
+      showSuccess(`Rendez-vous ${status === 'completed' ? 'marqué comme terminé' : 'annulé'}.`);
       onAppointmentUpdate();
     }
   };
@@ -68,6 +68,8 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
     switch (status) {
       case 'confirmed':
         return <Badge variant="default">Confirmé</Badge>;
+      case 'completed':
+        return <Badge className="bg-green-100 text-green-800 hover:bg-green-100/80">Terminé</Badge>;
       case 'cancelled':
         return <Badge variant="destructive">Annulé (Client)</Badge>;
       case 'cancelled_by_salon':
@@ -109,6 +111,7 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
                 <TableCell className="text-right space-x-2" onClick={(e) => e.stopPropagation()}>
                   {app.status === 'confirmed' && (
                     <>
+                      <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(app.id, 'completed')}>Terminé</Button>
                       <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Déplacer</Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
@@ -123,7 +126,7 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>Non</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                            <AlertDialogAction onClick={() => handleStatusUpdate(app.id, 'cancelled_by_salon')}>Oui, annuler</AlertDialogAction>
                           </AlertDialogFooter>
                         </AlertDialogContent>
                       </AlertDialog>

@@ -18,6 +18,8 @@ import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
+import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
+import { Badge } from "@/components/ui/badge";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -38,33 +40,48 @@ type Appointment = {
   staff_member_id: string;
 };
 
+type Review = {
+  appointment_id: string;
+};
+
 const ClientProfile = () => {
   const { profile, user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+  const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
 
-  const fetchAppointments = async () => {
+  const fetchAppointmentsAndReviews = async () => {
     if (!user) return;
     setLoadingAppointments(true);
-    const { data, error } = await supabase
+    
+    const appointmentsPromise = supabase
       .from("appointments")
       .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
       .eq("client_id", user.id)
       .order("appointment_time", { ascending: false });
 
-    if (error) {
-      showError("Erreur lors de la récupération de vos rendez-vous.");
+    const reviewsPromise = supabase
+      .from("reviews")
+      .select("appointment_id")
+      .eq("client_id", user.id);
+
+    const [{ data: appointmentsData, error: appointmentsError }, { data: reviewsData, error: reviewsError }] = await Promise.all([appointmentsPromise, reviewsPromise]);
+
+    if (appointmentsError || reviewsError) {
+      showError("Erreur lors de la récupération de vos données.");
     } else {
-      setAppointments(data as Appointment[]);
+      setAppointments(appointmentsData as Appointment[]);
+      setReviews(reviewsData as Review[]);
     }
     setLoadingAppointments(false);
   };
 
   useEffect(() => {
     if (user) {
-      fetchAppointments();
+      fetchAppointmentsAndReviews();
     }
   }, [user]);
 
@@ -127,12 +144,13 @@ const ClientProfile = () => {
       showError("Impossible d'annuler le rendez-vous: " + error.message);
     } else {
       showSuccess("Rendez-vous annulé.");
-      fetchAppointments();
+      fetchAppointmentsAndReviews();
     }
   };
 
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
+  const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -283,7 +301,15 @@ const ClientProfile = () => {
                           <p className="text-sm">chez {app.salons?.name}</p>
                           <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                         </div>
-                        {app.status.includes('cancelled') && <span className="text-xs font-semibold text-red-600 uppercase">Annulé</span>}
+                        <div>
+                          {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
+                          {app.status === 'completed' && !ratedAppointmentIds.has(app.id) && (
+                            <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
+                          )}
+                          {app.status === 'completed' && ratedAppointmentIds.has(app.id) && (
+                            <Badge variant="secondary">Noté</Badge>
+                          )}
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -299,7 +325,16 @@ const ClientProfile = () => {
         onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
         onRescheduled={() => {
           setRescheduleTarget(null);
-          fetchAppointments();
+          fetchAppointmentsAndReviews();
+        }}
+      />
+      <RateAppointmentDialog
+        appointment={ratingTarget}
+        open={!!ratingTarget}
+        onOpenChange={(isOpen) => !isOpen && setRatingTarget(null)}
+        onRated={() => {
+          setRatingTarget(null);
+          fetchAppointmentsAndReviews();
         }}
       />
     </div>

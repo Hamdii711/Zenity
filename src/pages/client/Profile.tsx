@@ -22,6 +22,7 @@ import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog
 import { Badge } from "@/components/ui/badge";
 import { StarRating } from "@/components/StarRating";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ClientAppointmentDetailsDialog } from "@/components/client/ClientAppointmentDetailsDialog";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -37,7 +38,7 @@ type Appointment = {
   status: string;
   completed_at: string | null;
   salons: { id: string; name: string; } | null;
-  services: { name: string; duration_minutes: number; } | null;
+  services: { name: string; duration_minutes: number; price: number; } | null;
   staff_members: { name: string; } | null;
   service_id: string;
   staff_member_id: string;
@@ -69,6 +70,7 @@ const ClientProfile = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<Appointment | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
   const [averageRating, setAverageRating] = useState(0);
 
@@ -78,7 +80,7 @@ const ClientProfile = () => {
     
     const appointmentsPromise = supabase
       .from("appointments")
-      .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
+      .select("*, salons(id, name), services(name, duration_minutes, price), staff_members(name)")
       .eq("client_id", user.id)
       .order("appointment_time", { ascending: false });
 
@@ -321,12 +323,12 @@ const ClientProfile = () => {
                       {upcomingAppointments.map(app => (
                         <li key={app.id} className="p-3 border rounded-md">
                           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                            <div>
+                            <div className="flex-grow cursor-pointer hover:bg-gray-50 -m-3 p-3" onClick={() => setDetailsTarget(app)}>
                               <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
                               <p className="text-sm text-gray-500">chez {app.salons?.name}</p>
                               <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                             </div>
-                            <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                            <div className="flex items-center gap-2 mt-2 sm:mt-0 self-end sm:self-center pl-4">
                               <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
                               <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
@@ -363,12 +365,12 @@ const ClientProfile = () => {
                           return (
                             <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
                               <div className="flex justify-between items-center">
-                                <div>
+                                <div className="flex-grow cursor-pointer hover:bg-gray-50 -m-3 p-3" onClick={() => setDetailsTarget(app)}>
                                   <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
                                   <p className="text-sm">chez {app.salons?.name}</p>
                                   <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                                 </div>
-                                <div>
+                                <div className="pl-4">
                                   {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
                                   {isRatable && (
                                     <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
@@ -418,12 +420,12 @@ const ClientProfile = () => {
                         return (
                           <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
                             <div className="flex justify-between items-center">
-                              <div>
+                              <div className="flex-grow cursor-pointer hover:bg-gray-50 -m-3 p-3" onClick={() => setDetailsTarget(app)}>
                                 <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
                                 <p className="text-sm">chez {app.salons?.name}</p>
                                 <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
                               </div>
-                              <div>
+                              <div className="pl-4">
                                 {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
                                 {isRatable && (
                                   <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
@@ -494,6 +496,11 @@ const ClientProfile = () => {
           setRatingTarget(null);
           fetchAppointmentsAndReviews();
         }}
+      />
+      <ClientAppointmentDetailsDialog
+        appointment={detailsTarget}
+        open={!!detailsTarget}
+        onOpenChange={(isOpen) => !isOpen && setDetailsTarget(null)}
       />
     </div>
   );

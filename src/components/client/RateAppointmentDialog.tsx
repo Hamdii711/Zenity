@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/context/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +31,7 @@ type RateAppointmentDialogProps = {
 };
 
 export const RateAppointmentDialog = ({ appointment, open, onOpenChange, onRated }: RateAppointmentDialogProps) => {
+  const { user } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
   const form = useForm<z.infer<typeof reviewSchema>>({
@@ -38,12 +40,13 @@ export const RateAppointmentDialog = ({ appointment, open, onOpenChange, onRated
   });
 
   const onSubmit = async (values: z.infer<typeof reviewSchema>) => {
-    if (!appointment || !appointment.salons) return;
+    if (!appointment || !appointment.salons || !user) return;
     setSubmitting(true);
 
     const { error } = await supabase.from("reviews").insert({
       appointment_id: appointment.id,
       salon_id: appointment.salons.id,
+      client_id: user.id, // <-- LA CORRECTION EST ICI
       rating: values.rating,
       comment: values.comment,
     });

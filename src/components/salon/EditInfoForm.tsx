@@ -24,7 +24,7 @@ const editInfoSchema = z.object({
 });
 
 export const EditInfoForm = () => {
-  const { salon, user } = useAuth();
+  const { salon, user, refreshAuthData } = useAuth();
   const [loading, setLoading] = useState(false);
 
   const form = useForm<z.infer<typeof editInfoSchema>>({
@@ -69,7 +69,7 @@ export const EditInfoForm = () => {
 
       if (error) throw error;
       showSuccess("Informations mises à jour avec succès !");
-      setTimeout(() => window.location.reload(), 1500);
+      await refreshAuthData();
     } catch (error: any) {
       showError(error.message);
     } finally {

@@ -6,7 +6,7 @@ type Profile = {
   id: string;
   full_name: string;
   avatar_url: string;
-  role: "client" | "salon";
+  role: "client" | "salon" | "admin";
   phone_number: string | null;
   is_public: boolean;
   city: string | null;
@@ -34,6 +34,7 @@ type AuthContextType = {
   salon: Salon | null;
   loading: boolean;
   signOut: () => Promise<void>;
+  refreshAuthData: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -45,61 +46,49 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [salon, setSalon] = useState<Salon | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const fetchProfileAndSalon = async (currentUser: User | null) => {
+    if (currentUser) {
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", currentUser.id)
+        .single();
+      setProfile(profileData as Profile);
+
+      if (profileData?.role === 'salon') {
+        const { data: salonData } = await supabase
+          .from("salons")
+          .select("*")
+          .eq("user_id", currentUser.id)
+          .single();
+        setSalon(salonData as Salon);
+      } else {
+        setSalon(null);
+      }
+    } else {
+      setProfile(null);
+      setSalon(null);
+    }
+  };
+
   useEffect(() => {
-    const getSessionAndProfile = async () => {
+    const getInitialData = async () => {
+      setLoading(true);
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session);
       setUser(session?.user ?? null);
-
-      if (session?.user) {
-        const { data: profileData } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .single();
-        setProfile(profileData);
-
-        if (profileData?.role === 'salon') {
-          const { data: salonData } = await supabase
-            .from("salons")
-            .select("*")
-            .eq("user_id", session.user.id)
-            .single();
-          setSalon(salonData);
-        }
-      }
+      await fetchProfileAndSalon(session?.user ?? null);
       setLoading(false);
     };
 
-    getSessionAndProfile();
+    getInitialData();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        setLoading(true);
         setSession(session);
         setUser(session?.user ?? null);
-        setLoading(true);
-        if (session?.user) {
-          const { data: profileData } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .single();
-          setProfile(profileData as Profile);
-
-          if (profileData?.role === 'salon') {
-            const { data: salonData } = await supabase
-              .from("salons")
-              .select("*")
-              .eq("user_id", session.user.id)
-              .single();
-            setSalon(salonData as Salon);
-          } else {
-            setSalon(null);
-          }
-        } else {
-          setProfile(null);
-          setSalon(null);
-        }
+        await fetchProfileAndSalon(session?.user ?? null);
         setLoading(false);
       }
     );
@@ -109,13 +98,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  const refreshAuthData = async () => {
+    setLoading(true);
+    const { data: { session } } = await supabase.auth.getSession();
+    await fetchProfileAndSalon(session?.user ?? null);
+    setLoading(false);
+  };
+
   const signOut = async () => {
     localStorage.removeItem('admin-original-session');
     await supabase.auth.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, salon, loading, signOut }}>
+    <AuthContext.Provider value={{ session, user, profile, salon, loading, signOut, refreshAuthData }}>
       {children}
     </AuthContext.Provider>
   );

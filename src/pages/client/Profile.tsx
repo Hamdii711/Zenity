@@ -39,7 +39,7 @@ type Appointment = {
 };
 
 const ClientProfile = () => {
-  const { profile, user } = useAuth();
+  const { profile, user, refreshAuthData } = useAuth();
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
@@ -107,7 +107,7 @@ const ClientProfile = () => {
 
       if (error) throw error;
       showSuccess("Profil mis à jour avec succès !");
-      setTimeout(() => window.location.reload(), 1500);
+      await refreshAuthData();
     } catch (error: any) {
       showError(error.message);
     } finally {

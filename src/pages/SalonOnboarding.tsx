@@ -24,7 +24,7 @@ const onboardingSchema = z.object({
 });
 
 const SalonOnboarding = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshAuthData } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -84,7 +84,8 @@ const SalonOnboarding = () => {
       if (insertError) throw insertError;
 
       showSuccess("Profil de votre salon créé avec succès !");
-      window.location.reload();
+      await refreshAuthData();
+      navigate('/salon/dashboard');
     } catch (error: any) {
       showError(error.error_description || error.message);
     } finally {

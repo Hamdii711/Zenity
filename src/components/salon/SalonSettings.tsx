@@ -18,7 +18,7 @@ import { showError, showSuccess } from "@/utils/toast";
 import { Loader2 } from "lucide-react";
 
 export const SalonSettings = () => {
-  const { salon } = useAuth();
+  const { salon, refreshAuthData } = useAuth();
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [loadingVisibility, setLoadingVisibility] = useState(false);
 
@@ -35,7 +35,7 @@ export const SalonSettings = () => {
       showError(error.message);
     } else {
       showSuccess(`Établissement ${newStatus ? 'rouvert' : 'fermé'}.`);
-      setTimeout(() => window.location.reload(), 1500);
+      await refreshAuthData();
     }
     setLoadingStatus(false);
   };
@@ -53,7 +53,7 @@ export const SalonSettings = () => {
       showError(error.message);
     } else {
       showSuccess(`Visibilité changée en : ${newVisibility ? 'Public' : 'Privé'}.`);
-      setTimeout(() => window.location.reload(), 1500);
+      await refreshAuthData();
     }
     setLoadingVisibility(false);
   };

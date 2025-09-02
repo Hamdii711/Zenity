@@ -34,7 +34,7 @@ type Appointment = {
 const ITEMS_PER_PAGE = 20;
 
 const SalonAppointments = () => {
-  const { salon } = useAuth();
+  const { salon, user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -45,6 +45,7 @@ const SalonAppointments = () => {
   const [pastSort, setPastSort] = useState<"asc" | "desc">("desc");
   const [upcomingCurrentPage, setUpcomingCurrentPage] = useState(1);
   const [pastCurrentPage, setPastCurrentPage] = useState(1);
+  const [previousUserId, setPreviousUserId] = useState<string | null>(null);
 
   const fetchAppointments = async () => {
     if (!salon) return;
@@ -62,10 +63,28 @@ const SalonAppointments = () => {
   };
 
   useEffect(() => {
-    if (salon) {
+    const currentUserId = user?.id ?? null;
+    const userChanged = currentUserId !== previousUserId;
+    
+    // Si l'utilisateur a changé, reset et fetch immédiatement
+    if (userChanged) {
+      console.log('🔄 Appointments: Changement utilisateur détecté', previousUserId, '→', currentUserId);
+      setPreviousUserId(currentUserId);
+      setAppointments([]);
+      setSearchTerm("");
+      setSelectedServiceId("all");
+      setSelectedStaffId("all");
+      if (salon) {
+        fetchAppointments();
+      }
+      return;
+    }
+    
+    // Si pas de changement d'utilisateur, fetch seulement si salon change
+    if (salon && salon.id) {
       fetchAppointments();
     }
-  }, [salon]);
+  }, [salon?.id, user?.id, previousUserId]); // Réagit aux changements de salon ET d'utilisateur
 
   useEffect(() => {
     setUpcomingCurrentPage(1);
@@ -100,7 +119,7 @@ const SalonAppointments = () => {
       .sort((a, b) => {
         const timeA = new Date(a.appointment_time).getTime();
         const timeB = new Date(b.appointment_time).getTime();
-        return upcomingSort === 'asc' ? timeA - timeB : timeB - a;
+        return upcomingSort === 'asc' ? timeA - timeB : timeB - timeA;
       });
   }, [filteredAppointments, upcomingSort]);
 
@@ -197,30 +216,24 @@ const SalonAppointments = () => {
                     </div>
                     <AppointmentTable appointments={paginatedUpcomingAppointments} onAppointmentUpdate={fetchAppointments} />
                     {upcomingTotalPages > 1 && (
-                      <div className="mt-4 flex justify-center">
-                        <Pagination>
-                          <PaginationContent>
-                            <PaginationItem>
-                              <PaginationPrevious
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setUpcomingCurrentPage(p => Math.max(1, p - 1)) }}
-                                className={upcomingCurrentPage === 1 ? "pointer-events-none opacity-50" : undefined}
-                              />
-                            </PaginationItem>
-                            <PaginationItem>
-                              <span className="px-4 py-2 text-sm">
-                                Page {upcomingCurrentPage} sur {upcomingTotalPages}
-                              </span>
-                            </PaginationItem>
-                            <PaginationItem>
-                              <PaginationNext
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setUpcomingCurrentPage(p => Math.min(upcomingTotalPages, p + 1)) }}
-                                className={upcomingCurrentPage === upcomingTotalPages ? "pointer-events-none opacity-50" : undefined}
-                              />
-                            </PaginationItem>
-                          </PaginationContent>
-                        </Pagination>
+                      <div className="mt-4 flex justify-center items-center gap-4">
+                        <button
+                          onClick={() => setUpcomingCurrentPage(p => Math.max(1, p - 1))}
+                          disabled={upcomingCurrentPage === 1}
+                          className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Précédent
+                        </button>
+                        <span className="px-4 py-2 text-sm">
+                          Page {upcomingCurrentPage} sur {upcomingTotalPages}
+                        </span>
+                        <button
+                          onClick={() => setUpcomingCurrentPage(p => Math.min(upcomingTotalPages, p + 1))}
+                          disabled={upcomingCurrentPage === upcomingTotalPages}
+                          className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Suivant
+                        </button>
                       </div>
                     )}
                   </TabsContent>
@@ -239,30 +252,24 @@ const SalonAppointments = () => {
                     </div>
                     <AppointmentTable appointments={paginatedPastAppointments} onAppointmentUpdate={fetchAppointments} />
                      {pastTotalPages > 1 && (
-                      <div className="mt-4 flex justify-center">
-                        <Pagination>
-                          <PaginationContent>
-                            <PaginationItem>
-                              <PaginationPrevious
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setPastCurrentPage(p => Math.max(1, p - 1)) }}
-                                className={pastCurrentPage === 1 ? "pointer-events-none opacity-50" : undefined}
-                              />
-                            </PaginationItem>
-                            <PaginationItem>
-                              <span className="px-4 py-2 text-sm">
-                                Page {pastCurrentPage} sur {pastTotalPages}
-                              </span>
-                            </PaginationItem>
-                            <PaginationItem>
-                              <PaginationNext
-                                href="#"
-                                onClick={(e) => { e.preventDefault(); setPastCurrentPage(p => Math.min(pastTotalPages, p + 1)) }}
-                                className={pastCurrentPage === pastTotalPages ? "pointer-events-none opacity-50" : undefined}
-                              />
-                            </PaginationItem>
-                          </PaginationContent>
-                        </Pagination>
+                      <div className="mt-4 flex justify-center items-center gap-4">
+                        <button
+                          onClick={() => setPastCurrentPage(p => Math.max(1, p - 1))}
+                          disabled={pastCurrentPage === 1}
+                          className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Précédent
+                        </button>
+                        <span className="px-4 py-2 text-sm">
+                          Page {pastCurrentPage} sur {pastTotalPages}
+                        </span>
+                        <button
+                          onClick={() => setPastCurrentPage(p => Math.min(pastTotalPages, p + 1))}
+                          disabled={pastCurrentPage === pastTotalPages}
+                          className="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          Suivant
+                        </button>
                       </div>
                     )}
                   </TabsContent>

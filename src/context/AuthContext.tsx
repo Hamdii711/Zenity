@@ -24,6 +24,7 @@ type Salon = {
   logo_url: string;
   is_active: boolean;
   is_public: boolean;
+  is_searchable: boolean;
   category: string | null;
 };
 
@@ -47,6 +48,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [salon, setSalon] = useState<Salon | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previousUserId, setPreviousUserId] = useState<string | null>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const fetchProfileAndSalon = async (currentUser: User | null) => {
     if (currentUser) {
@@ -74,31 +77,85 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
+    let currentPreviousUserId: string | null = null;
+    let currentIsInitialized = false;
+    
     const getInitialData = async () => {
       setLoading(true);
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session);
       setUser(session?.user ?? null);
+      currentPreviousUserId = session?.user?.id ?? null;
+      setPreviousUserId(currentPreviousUserId);
       await fetchProfileAndSalon(session?.user ?? null);
       setLoading(false);
+      currentIsInitialized = true;
+      setIsInitialized(true);
     };
 
     getInitialData();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        setLoading(true);
+      async (event, session) => {
+        const currentUserId = session?.user?.id ?? null;
+        const userChanged = currentUserId !== currentPreviousUserId;
+        
+        console.log('🔄 Auth event:', event, 'User changed:', userChanged, 'Initialized:', currentIsInitialized);
+        
+        // APRÈS INITIALISATION : Être ultra-conservateur avec le loading
+        if (currentIsInitialized) {
+          // Ignorer TOUS les événements sauf les vrais changements d'utilisateur et SIGNED_OUT
+          if (event === 'SIGNED_OUT' || (userChanged && event === 'SIGNED_IN')) {
+            console.log('✅ Événement autorisé:', event);
+            setLoading(true);
+          } else {
+            console.log('🚫 Événement ignoré:', event, '(pas de loading)');
+            // Mettre à jour silencieusement sans loading
+            setSession(session);
+            setUser(session?.user ?? null);
+            currentPreviousUserId = currentUserId;
+            setPreviousUserId(currentUserId);
+            
+            // Fetch en arrière-plan sans loading
+            if (currentUserId) {
+              try {
+                await fetchProfileAndSalon(session?.user ?? null);
+              } catch (error) {
+                console.error('❌ Erreur fetch en arrière-plan:', error);
+              }
+            }
+            return; // Sortir sans déclencher de loading
+          }
+        } else {
+          // INITIALISATION : Permettre le loading normalement
+          console.log('🔄 Phase d\'initialisation - Loading autorisé');
+          setLoading(true);
+        }
+        
+        // Mettre à jour les états
         setSession(session);
         setUser(session?.user ?? null);
-        await fetchProfileAndSalon(session?.user ?? null);
+        currentPreviousUserId = currentUserId;
+        setPreviousUserId(currentUserId);
+        
+        // Récupérer les données
+        try {
+          await fetchProfileAndSalon(session?.user ?? null);
+          console.log('✅ Données récupérées');
+        } catch (error) {
+          console.error('❌ Erreur fetch:', error);
+        }
+        
+        // Désactiver le loading
         setLoading(false);
+        console.log('🏁 Loading terminé');
       }
     );
 
     return () => {
       authListener.subscription.unsubscribe();
     };
-  }, []);
+  }, []); // ← FIX: Plus de dépendances pour éviter les re-créations
 
   const refreshAuthData = async () => {
     setLoading(true);

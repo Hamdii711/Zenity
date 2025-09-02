@@ -4,18 +4,41 @@ import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User } from "lucide-react";
+import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User, MessageSquare } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BookingWidget } from "@/components/salon/BookingWidget";
 import { SalonBadge } from "@/components/SalonBadge";
+import { StarRating } from "@/components/StarRating";
 
-type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; badge: string | null; };
+type Salon = { 
+  id: string; 
+  name: string; 
+  logo_url: string; 
+  address_line: string; 
+  city: string; 
+  postal_code: string; 
+  country: string; 
+  phone_number: string; 
+  category: string | null; 
+  badge: string | null; 
+};
+
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
 type Category = { id: string; name: string; services: Service[]; };
 type OpeningHour = { day_of_week: number; open_time: string; close_time: string; is_closed: boolean; };
 type ClosingDay = { date: string; reason: string | null; };
 type StaffMember = { id: string; name: string; title: string | null; avatar_url: string | null };
+type Review = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  profiles: {
+    full_name: string;
+    avatar_url: string | null;
+  } | null;
+};
 
 const daysOfWeek = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
@@ -26,6 +49,8 @@ const PublicSalonPage = () => {
     const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
     const [closingDays, setClosingDays] = useState<ClosingDay[]>([]);
     const [staff, setStaff] = useState<StaffMember[]>([]);
+    const [reviews, setReviews] = useState<Review[]>([]);
+    const [averageRating, setAverageRating] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +59,12 @@ const PublicSalonPage = () => {
             if (!salonId) return;
             setLoading(true);
             
-            const { data: salonData, error: salonError } = await supabase.from("salons").select("*, badge").eq("id", salonId).single();
+            const { data: salonData, error: salonError } = await supabase
+                .from("salons")
+                .select("*, badge")
+                .eq("id", salonId)
+                .single();
+                
             if (salonError || !salonData) {
                 setError("Salon non trouvé.");
                 setLoading(false);
@@ -42,12 +72,16 @@ const PublicSalonPage = () => {
             }
             setSalon(salonData);
 
-            const [catRes, srvRes, hoursRes, closingDaysRes, staffRes] = await Promise.all([
+            const [catRes, srvRes, hoursRes, closingDaysRes, staffRes, reviewsRes] = await Promise.all([
                 supabase.from("service_categories").select("*").eq("salon_id", salonId),
                 supabase.from("services").select("*").eq("salon_id", salonId),
                 supabase.from("opening_hours").select("*").eq("salon_id", salonId),
                 supabase.from("special_closing_days").select("*").eq("salon_id", salonId),
-                supabase.from("staff_members").select("*").eq("salon_id", salonId)
+                supabase.from("staff_members").select("*").eq("salon_id", salonId),
+                supabase.from("reviews").select(`
+                    id, rating, comment, created_at,
+                    profiles!inner(full_name, avatar_url, is_public)
+                `).eq("salon_id", salonId).order("created_at", { ascending: false })
             ]);
 
             if (catRes.error || srvRes.error || hoursRes.error || closingDaysRes.error || staffRes.error) {
@@ -61,6 +95,21 @@ const PublicSalonPage = () => {
                 setOpeningHours(hoursRes.data.sort((a, b) => a.day_of_week - b.day_of_week));
                 setClosingDays(closingDaysRes.data);
                 setStaff(staffRes.data);
+                
+                // Traiter les avis
+                if (reviewsRes.data) {
+                    const publicReviews = reviewsRes.data.filter(review => 
+                        review.profiles && review.profiles.is_public
+                    );
+                    setReviews(publicReviews as Review[]);
+                    
+                    // Calculer la note moyenne sur TOUS les avis (pas seulement les publics)
+                    const allRatings = reviewsRes.data.map(r => r.rating);
+                    const avgRating = allRatings.length > 0 
+                        ? allRatings.reduce((sum, rating) => sum + rating, 0) / allRatings.length 
+                        : 0;
+                    setAverageRating(avgRating);
+                }
             }
             setLoading(false);
         };
@@ -87,6 +136,14 @@ const PublicSalonPage = () => {
                           <SalonBadge badge={salon.badge} />
                         </div>
                         {salon.category && <p className="text-lg text-primary font-medium">{salon.category}</p>}
+                        {averageRating > 0 && (
+                            <div className="flex items-center gap-2 mt-2">
+                                <StarRating rating={averageRating} readonly />
+                                <span className="text-sm text-gray-600">
+                                    {averageRating.toFixed(1)} ({reviews.length} avis)
+                                </span>
+                            </div>
+                        )}
                         {fullAddress && <p className="text-gray-600 mt-1 flex items-center"><MapPin className="h-4 w-4 mr-2" />{fullAddress}</p>}
                         {salon.phone_number && <p className="text-gray-600 mt-1 flex items-center"><Phone className="h-4 w-4 mr-2" />{salon.phone_number}</p>}
                     </div>
@@ -101,6 +158,42 @@ const PublicSalonPage = () => {
                         openingHours={openingHours}
                         closingDays={closingDays}
                     />
+                    
+                    {reviews.length > 0 && (
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="flex items-center">
+                                    <MessageSquare className="h-5 w-5 mr-2" />
+                                    Avis clients
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {reviews.map(review => (
+                                    <div key={review.id} className="border-b pb-4 last:border-b-0">
+                                        <div className="flex items-start gap-3">
+                                            <Avatar className="h-10 w-10">
+                                                <AvatarImage src={review.profiles?.avatar_url || undefined} />
+                                                <AvatarFallback><User /></AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    <p className="font-semibold">{review.profiles?.full_name}</p>
+                                                    <StarRating rating={review.rating} readonly size="sm" />
+                                                </div>
+                                                <p className="text-sm text-gray-600 mb-1">
+                                                    {format(new Date(review.created_at), "d MMMM yyyy", { locale: fr })}
+                                                </p>
+                                                {review.comment && (
+                                                    <p className="text-sm text-gray-800">{review.comment}</p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    )}
+
                     {staff.length > 0 && (
                         <Card>
                             <CardHeader><CardTitle className="flex items-center"><Users className="h-5 w-5 mr-2" />Notre équipe</CardTitle></CardHeader>

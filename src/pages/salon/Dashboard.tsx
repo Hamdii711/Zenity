@@ -44,12 +44,13 @@ type RescheduleAppointment = {
 };
 
 const SalonDashboard = () => {
-  const { salon } = useAuth();
+  const { salon, user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [staffCount, setStaffCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleAppointment | null>(null);
   const [viewingClientId, setViewingClientId] = useState<string | null>(null);
+  const [previousUserId, setPreviousUserId] = useState<string | null>(null);
 
   const fetchDashboardData = async () => {
     if (!salon) return;
@@ -96,10 +97,26 @@ const SalonDashboard = () => {
   };
 
   useEffect(() => {
-    if (salon) {
+    const currentUserId = user?.id ?? null;
+    const userChanged = currentUserId !== previousUserId;
+    
+    // Si l'utilisateur a changé, reset et fetch immédiatement
+    if (userChanged) {
+      console.log('🔄 Dashboard: Changement utilisateur détecté', previousUserId, '→', currentUserId);
+      setPreviousUserId(currentUserId);
+      setAppointments([]);
+      setStaffCount(0);
+      if (salon) {
+        fetchDashboardData();
+      }
+      return;
+    }
+    
+    // Si pas de changement d'utilisateur, fetch seulement si salon change
+    if (salon && salon.id) {
       fetchDashboardData();
     }
-  }, [salon]);
+  }, [salon?.id, user?.id, previousUserId]); // Réagit aux changements de salon ET d'utilisateur
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase

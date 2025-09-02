@@ -16,22 +16,28 @@ import { supabase } from "@/integrations/supabase/client";
 import { showError, showSuccess } from "@/utils/toast";
 
 const ImpersonationBanner = () => {
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
   
   const handleStopImpersonating = async () => {
-    const originalSession = localStorage.getItem('admin-original-session');
-    if (!originalSession) {
+    const originalSessionStr = localStorage.getItem('admin-original-session');
+    if (!originalSessionStr) {
       showError("Session admin originale non trouvée.");
       return;
     }
 
-    const { error } = await supabase.auth.setSession(JSON.parse(originalSession));
-    if (error) {
-      showError("Erreur lors du retour à la session admin.");
-    } else {
+    try {
+      const originalSession = JSON.parse(originalSessionStr);
+      const { error } = await supabase.auth.setSession(originalSession);
+      if (error) throw error;
+      
       localStorage.removeItem('admin-original-session');
       showSuccess("Retour à votre session administrateur.");
       window.location.href = '/admin/dashboard';
+    } catch (error: any) {
+      showError(`La session admin est invalide. Vous allez être déconnecté par sécurité.`);
+      localStorage.removeItem('admin-original-session');
+      await signOut();
+      window.location.reload();
     }
   };
 

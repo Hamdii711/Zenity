@@ -18,6 +18,7 @@ type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
+  completed_at: string | null;
   salons: { name: string; id: string; } | null;
   services: { name: string; duration_minutes: number; } | null;
   staff_members: { name: string; } | null;
@@ -111,7 +112,14 @@ const Index = () => {
   }
 
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
-  const appointmentsToRate = appointments.filter(app => app.status === 'completed' && !ratedAppointmentIds.has(app.id));
+  const appointmentsToRate = appointments.filter(app => {
+    if (app.status !== 'completed' || ratedAppointmentIds.has(app.id) || !app.completed_at) {
+        return false;
+    }
+    const completedDate = new Date(app.completed_at);
+    const deadline = new Date(completedDate.getTime() + 24 * 60 * 60 * 1000);
+    return new Date() <= deadline;
+  });
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
 

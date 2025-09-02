@@ -33,6 +33,7 @@ type Appointment = {
   id: string;
   appointment_time: string;
   status: string;
+  completed_at: string | null;
   salons: { id: string; name: string; } | null;
   services: { name: string; duration_minutes: number; } | null;
   staff_members: { name: string; } | null;
@@ -293,26 +294,35 @@ const ClientProfile = () => {
             {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
               pastAppointments.length > 0 ? (
                 <ul className="space-y-3">
-                  {pastAppointments.map(app => (
-                    <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
-                          <p className="text-sm">chez {app.salons?.name}</p>
-                          <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                  {pastAppointments.map(app => {
+                    const isCompleted = app.status === 'completed';
+                    const isRated = ratedAppointmentIds.has(app.id);
+                    const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
+
+                    return (
+                      <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                            <p className="text-sm">chez {app.salons?.name}</p>
+                            <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                          </div>
+                          <div>
+                            {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
+                            {isCompleted && !isRated && isWithinRatingWindow && (
+                              <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
+                            )}
+                            {isCompleted && isRated && (
+                              <Badge variant="secondary">Noté</Badge>
+                            )}
+                            {isCompleted && !isRated && !isWithinRatingWindow && (
+                              <Badge variant="outline">Expiré</Badge>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
-                          {app.status === 'completed' && !ratedAppointmentIds.has(app.id) && (
-                            <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
-                          )}
-                          {app.status === 'completed' && ratedAppointmentIds.has(app.id) && (
-                            <Badge variant="secondary">Noté</Badge>
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
             }

@@ -147,6 +147,20 @@ const SalonDashboard = () => {
     }
   };
 
+  const handleMarkAsCompleted = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'completed' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible de marquer le rendez-vous comme terminé.");
+    } else {
+      showSuccess("Rendez-vous marqué comme terminé.");
+      fetchDashboardData();
+    }
+  };
+
   if (!salon) {
     return null;
   }
@@ -230,6 +244,7 @@ const SalonDashboard = () => {
                                 )}
                                 {app.status === 'confirmed' && (
                                   <>
+                                    <Button variant="outline" size="sm" onClick={() => handleMarkAsCompleted(app.id)}>Terminé</Button>
                                     <Button variant="outline" size="sm" onClick={() => setRescheduleTarget({
                                       id: app.id,
                                       appointment_time: app.appointment_time,

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Building, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { SalonBadge } from "@/components/SalonBadge";
 
 type Salon = {
   id: string;
@@ -70,7 +70,7 @@ const Salons = () => {
             {filteredSalons.map(salon => (
               <Link to={`/salon/${salon.id}`} key={salon.id} className="group">
                 <Card className="h-full transition-all group-hover:shadow-lg relative">
-                  {salon.badge && <Badge className="absolute top-3 right-3">{salon.badge}</Badge>}
+                  <SalonBadge badge={salon.badge} className="absolute top-3 right-3" />
                   <CardHeader className="flex-row items-center gap-4">
                     <Avatar className="h-12 w-12">
                       <AvatarImage src={salon.logo_url || undefined} />

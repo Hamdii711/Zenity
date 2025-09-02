@@ -8,7 +8,7 @@ import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User } fro
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BookingWidget } from "@/components/salon/BookingWidget";
-import { Badge } from "@/components/ui/badge";
+import { SalonBadge } from "@/components/SalonBadge";
 
 type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; badge: string | null; };
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
@@ -84,7 +84,7 @@ const PublicSalonPage = () => {
                     <div>
                         <div className="flex items-center gap-3">
                           <h1 className="text-3xl font-bold text-gray-900">{salon.name}</h1>
-                          {salon.badge && <Badge variant="secondary">{salon.badge}</Badge>}
+                          <SalonBadge badge={salon.badge} />
                         </div>
                         {salon.category && <p className="text-lg text-primary font-medium">{salon.category}</p>}
                         {fullAddress && <p className="text-gray-600 mt-1 flex items-center"><MapPin className="h-4 w-4 mr-2" />{fullAddress}</p>}

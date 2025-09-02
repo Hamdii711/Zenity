@@ -11,6 +11,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Link } from "react-router-dom";
 import { AdminSalonDetailsDialog } from "./AdminSalonDetailsDialog";
+import { SalonBadge } from "../SalonBadge";
 
 export type SalonData = {
   id: string;
@@ -123,7 +124,7 @@ export const SalonsTab = ({ salons, onSalonUpdate }: SalonsTabProps) => {
               <TableCell>
                 <div className="font-medium flex items-center gap-2">
                   {salon.name}
-                  {salon.badge && <Badge variant="secondary">{salon.badge}</Badge>}
+                  <SalonBadge badge={salon.badge} />
                 </div>
                 <div className="text-sm text-muted-foreground">{salon.city || 'Ville non spécifiée'}</div>
               </TableCell>

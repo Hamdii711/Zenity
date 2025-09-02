@@ -63,14 +63,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Effet pour gérer les changements d'état d'authentification de Supabase
   useEffect(() => {
     setLoading(true);
-    const { data: { session } } = supabase.auth.getSession().then(response => {
-        setSession(response.data.session);
-        setUser(response.data.session?.user ?? null);
-        setLoading(false);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);

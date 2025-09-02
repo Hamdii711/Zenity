@@ -5,13 +5,14 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Calendar, Clock, PlusCircle, Scissors, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
+import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 
 type Appointment = {
   id: string;
@@ -24,26 +25,41 @@ type Appointment = {
   staff_member_id: string;
 };
 
+type Review = {
+  appointment_id: string;
+};
+
 const Index = () => {
   const { session, profile, salon, loading } = useAuth();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
+  const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
 
-  const fetchAppointments = async () => {
+  const fetchAppointmentsAndReviews = async () => {
     if (!session?.user) return;
     setLoadingAppointments(true);
-    const { data, error } = await supabase
+    
+    const appointmentsPromise = supabase
       .from("appointments")
       .select("*, salons(id, name), services(name, duration_minutes), staff_members(name)")
       .eq("client_id", session.user.id)
       .order("appointment_time", { ascending: false });
 
-    if (error) {
-      showError("Erreur lors de la récupération de vos rendez-vous.");
+    const reviewsPromise = supabase
+      .from("reviews")
+      .select("appointment_id")
+      .eq("client_id", session.user.id);
+
+    const [{ data: appointmentsData, error: appointmentsError }, { data: reviewsData, error: reviewsError }] = await Promise.all([appointmentsPromise, reviewsPromise]);
+
+    if (appointmentsError || reviewsError) {
+      showError("Erreur lors de la récupération de vos données.");
     } else {
-      setAppointments(data as Appointment[]);
+      setAppointments(appointmentsData as Appointment[]);
+      setReviews(reviewsData as Review[]);
     }
     setLoadingAppointments(false);
   };
@@ -62,7 +78,7 @@ const Index = () => {
         navigate('/salon/onboarding');
       }
     } else if (profile?.role === 'client') {
-      fetchAppointments();
+      fetchAppointmentsAndReviews();
     }
   }, [session, profile, salon, loading, navigate]);
 
@@ -76,7 +92,7 @@ const Index = () => {
       showError("Impossible d'annuler le rendez-vous.");
     } else {
       showSuccess("Rendez-vous annulé.");
-      fetchAppointments(); // Refresh the list
+      fetchAppointmentsAndReviews();
     }
   };
 
@@ -94,6 +110,8 @@ const Index = () => {
     );
   }
 
+  const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
+  const appointmentsToRate = appointments.filter(app => app.status === 'completed' && !ratedAppointmentIds.has(app.id));
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
 
@@ -113,6 +131,28 @@ const Index = () => {
         </header>
 
         <main className="space-y-8">
+          {appointmentsToRate.length > 0 && (
+            <Card className="bg-blue-50 border-blue-200">
+              <CardHeader>
+                <CardTitle>Vous avez des rendez-vous à noter !</CardTitle>
+                <CardDescription>Partagez votre expérience pour aider les autres membres.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2">
+                  {appointmentsToRate.map(app => (
+                    <li key={app.id} className="flex justify-between items-center p-2 border-b last:border-b-0">
+                      <div>
+                        <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
+                        <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p>
+                      </div>
+                      <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader><CardTitle>Mes prochains rendez-vous</CardTitle></CardHeader>
             <CardContent>
@@ -183,7 +223,16 @@ const Index = () => {
         onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
         onRescheduled={() => {
           setRescheduleTarget(null);
-          fetchAppointments();
+          fetchAppointmentsAndReviews();
+        }}
+      />
+      <RateAppointmentDialog
+        appointment={ratingTarget}
+        open={!!ratingTarget}
+        onOpenChange={(isOpen) => !isOpen && setRatingTarget(null)}
+        onRated={() => {
+          setRatingTarget(null);
+          fetchAppointmentsAndReviews();
         }}
       />
     </div>

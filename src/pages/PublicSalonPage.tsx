@@ -42,6 +42,15 @@ type Review = {
 
 const daysOfWeek = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
+const anonymizeName = (name: string | null | undefined): string => {
+  if (!name) return "Client anonyme";
+  const parts = name.trim().split(/\s+/);
+  return parts.map(part => {
+    if (!part) return '';
+    return part.charAt(0) + '***';
+  }).join(' ');
+};
+
 const PublicSalonPage = () => {
     const { salonId } = useParams<{ salonId: string }>();
     const [salon, setSalon] = useState<Salon | null>(null);
@@ -96,14 +105,12 @@ const PublicSalonPage = () => {
                 setClosingDays(closingDaysRes.data);
                 setStaff(staffRes.data);
                 
-                // Traiter les avis
                 if (reviewsRes.data) {
                     const publicReviews = reviewsRes.data.filter(review => 
                         review.profiles && review.profiles.is_public
                     );
                     setReviews(publicReviews as Review[]);
                     
-                    // Calculer la note moyenne sur TOUS les avis (pas seulement les publics)
                     const allRatings = reviewsRes.data.map(r => r.rating);
                     const avgRating = allRatings.length > 0 
                         ? allRatings.reduce((sum, rating) => sum + rating, 0) / allRatings.length 
@@ -177,7 +184,7 @@ const PublicSalonPage = () => {
                                             </Avatar>
                                             <div className="flex-1">
                                                 <div className="flex items-center gap-2 mb-1">
-                                                    <p className="font-semibold">{review.profiles?.full_name}</p>
+                                                    <p className="font-semibold">{anonymizeName(review.profiles?.full_name)}</p>
                                                     <StarRating rating={review.rating} readonly size="sm" />
                                                 </div>
                                                 <p className="text-sm text-gray-600 mb-1">

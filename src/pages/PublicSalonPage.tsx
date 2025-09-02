@@ -22,6 +22,7 @@ type Salon = {
   phone_number: string; 
   category: string | null; 
   badge: string | null; 
+  slug: string | null;
 };
 
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
@@ -51,8 +52,13 @@ const anonymizeName = (name: string | null | undefined): string => {
   }).join(' ');
 };
 
+const isUUID = (str: string) => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return uuidRegex.test(str);
+}
+
 const PublicSalonPage = () => {
-    const { salonId } = useParams<{ salonId: string }>();
+    const { salonId: identifier } = useParams<{ salonId: string }>();
     const [salon, setSalon] = useState<Salon | null>(null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
@@ -65,14 +71,19 @@ const PublicSalonPage = () => {
 
     useEffect(() => {
         const fetchSalonData = async () => {
-            if (!salonId) return;
+            if (!identifier) return;
             setLoading(true);
             
-            const { data: salonData, error: salonError } = await supabase
-                .from("salons")
-                .select("*, badge")
-                .eq("id", salonId)
-                .single();
+            const isId = isUUID(identifier);
+            const query = supabase.from("salons").select("*, badge");
+            
+            if (isId) {
+                query.eq("id", identifier);
+            } else {
+                query.eq("slug", identifier);
+            }
+
+            const { data: salonData, error: salonError } = await query.single();
                 
             if (salonError || !salonData) {
                 setError("Salon non trouvé.");
@@ -82,15 +93,15 @@ const PublicSalonPage = () => {
             setSalon(salonData);
 
             const [catRes, srvRes, hoursRes, closingDaysRes, staffRes, reviewsRes] = await Promise.all([
-                supabase.from("service_categories").select("*").eq("salon_id", salonId),
-                supabase.from("services").select("*").eq("salon_id", salonId),
-                supabase.from("opening_hours").select("*").eq("salon_id", salonId),
-                supabase.from("special_closing_days").select("*").eq("salon_id", salonId),
-                supabase.from("staff_members").select("*").eq("salon_id", salonId),
+                supabase.from("service_categories").select("*").eq("salon_id", salonData.id),
+                supabase.from("services").select("*").eq("salon_id", salonData.id),
+                supabase.from("opening_hours").select("*").eq("salon_id", salonData.id),
+                supabase.from("special_closing_days").select("*").eq("salon_id", salonData.id),
+                supabase.from("staff_members").select("*").eq("salon_id", salonData.id),
                 supabase.from("reviews").select(`
                     id, rating, comment, created_at,
                     profiles!inner(full_name, avatar_url, is_public)
-                `).eq("salon_id", salonId).order("created_at", { ascending: false })
+                `).eq("salon_id", salonData.id).order("created_at", { ascending: false })
             ]);
 
             if (catRes.error || srvRes.error || hoursRes.error || closingDaysRes.error || staffRes.error) {
@@ -121,7 +132,7 @@ const PublicSalonPage = () => {
             setLoading(false);
         };
         fetchSalonData();
-    }, [salonId]);
+    }, [identifier]);
 
     if (loading) return <div className="p-8 space-y-4"><Skeleton className="h-32 w-full" /><Skeleton className="h-64 w-full" /><Skeleton className="h-48 w-full" /></div>;
     if (error) return <div className="min-h-screen flex items-center justify-center"><p className="text-destructive">{error}</p></div>;

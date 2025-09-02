@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { showError, showSuccess } from "@/utils/toast";
 import { Loader2, User } from "lucide-react";
 import { Link } from "react-router-dom";
-import { format, addHours, isBefore } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -354,7 +354,14 @@ const ClientProfile = () => {
                         {pastAppointments.slice(0, 5).map(app => {
                           const isCompleted = app.status === 'completed';
                           const isRated = ratedAppointmentIds.has(app.id);
-                          const isWithinRatingWindow = app.completed_at && isBefore(new Date(), addHours(new Date(app.completed_at), 24));
+                          
+                          let isWithinRatingWindow = false;
+                          if (app.completed_at) {
+                            const completedTime = new Date(app.completed_at).getTime();
+                            const nowTime = new Date().getTime();
+                            const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
+                            isWithinRatingWindow = (nowTime - completedTime) < twentyFourHoursInMs;
+                          }
 
                           return (
                             <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
@@ -405,7 +412,14 @@ const ClientProfile = () => {
                       {pastAppointments.map(app => {
                         const isCompleted = app.status === 'completed';
                         const isRated = ratedAppointmentIds.has(app.id);
-                        const isWithinRatingWindow = app.completed_at && isBefore(new Date(), addHours(new Date(app.completed_at), 24));
+                        
+                        let isWithinRatingWindow = false;
+                        if (app.completed_at) {
+                          const completedTime = new Date(app.completed_at).getTime();
+                          const nowTime = new Date().getTime();
+                          const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
+                          isWithinRatingWindow = (nowTime - completedTime) < twentyFourHoursInMs;
+                        }
 
                         return (
                           <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>

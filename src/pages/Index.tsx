@@ -76,8 +76,10 @@ const Index = () => {
         if (app.status !== 'completed' || ratedIds.has(app.id) || !app.completed_at) {
           return false;
         }
-        const deadline = addHours(new Date(app.completed_at), 24);
-        return isBefore(new Date(), deadline);
+        const completedTime = new Date(app.completed_at).getTime();
+        const nowTime = new Date().getTime();
+        const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
+        return (nowTime - completedTime) < twentyFourHoursInMs;
       });
 
       if (toRate.length > 0) {
@@ -150,8 +152,10 @@ const Index = () => {
     if (app.status !== 'completed' || ratedAppointmentIds.has(app.id) || !app.completed_at) {
         return false;
     }
-    const deadline = addHours(new Date(app.completed_at), 24);
-    return isBefore(new Date(), deadline);
+    const completedTime = new Date(app.completed_at).getTime();
+    const nowTime = new Date().getTime();
+    const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
+    return (nowTime - completedTime) < twentyFourHoursInMs;
   });
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');

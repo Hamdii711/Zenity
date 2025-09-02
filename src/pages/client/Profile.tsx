@@ -21,6 +21,7 @@ import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppoi
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 import { Badge } from "@/components/ui/badge";
 import { StarRating } from "@/components/StarRating";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -188,232 +189,212 @@ const ClientProfile = () => {
                 <Link to="/">Retour à l'accueil</Link>
             </Button>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Mon Profil</CardTitle>
-            <CardDescription>Gérez vos informations personnelles et vos préférences.</CardDescription>
-            {user && <p className="text-sm text-gray-500 pt-2">Inscrit depuis le {format(new Date(user.created_at), "d MMMM yyyy", { locale: fr })}</p>}
-          </CardHeader>
-          <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <div className="flex items-center gap-4">
-                  <Avatar className="h-20 w-20">
-                    <AvatarImage src={profile?.avatar_url} alt={profile?.full_name} />
-                    <AvatarFallback><User /></AvatarFallback>
-                  </Avatar>
-                  <FormField
-                    control={form.control}
-                    name="avatar"
-                    render={({ field }) => (
-                      <FormItem className="flex-grow">
-                        <FormLabel>Photo de profil</FormLabel>
-                        <FormControl>
-                          <Input type="file" accept="image/*" onChange={(e) => field.onChange(e.target.files)} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <FormField
-                  control={form.control}
-                  name="full_name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nom complet</FormLabel>
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="phone_number"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Numéro de téléphone</FormLabel>
-                        <FormControl><Input {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="city"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Ville</FormLabel>
-                        <FormControl><Input placeholder="Paris" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <FormField
-                  control={form.control}
-                  name="is_public"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                      <div className="space-y-0.5">
-                        <FormLabel>Profil Public</FormLabel>
-                        <FormMessage>
-                          Si activé, d'autres utilisateurs pourront voir votre nom et photo.
-                        </FormMessage>
-                      </div>
-                      <FormControl>
-                        <Switch
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Enregistrer les modifications
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Historique des rendez-vous</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <h3 className="font-semibold mb-2">Prochains rendez-vous</h3>
-            {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
-              upcomingAppointments.length > 0 ? (
-                <ul className="space-y-3 mb-6">
-                  {upcomingAppointments.map(app => (
-                    <li key={app.id} className="p-3 border rounded-md">
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                        <div>
-                          <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
-                          <p className="text-sm text-gray-500">chez {app.salons?.name}</p>
-                          <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
-                        </div>
-                        <div className="flex items-center gap-2 mt-2 sm:mt-0">
-                          <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Non</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous à venir.</p>
-            }
-
-            <h3 className="font-semibold mb-2">Rendez-vous passés</h3>
-            {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
-              pastAppointments.length > 0 ? (
-                <ul className="space-y-3">
-                  {pastAppointments.map(app => {
-                    const isCompleted = app.status === 'completed';
-                    const isRated = ratedAppointmentIds.has(app.id);
-                    const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
-
-                    return (
-                      <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
-                            <p className="text-sm">chez {app.salons?.name}</p>
-                            <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+        <Tabs defaultValue="profile">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="profile">Profil & Rendez-vous</TabsTrigger>
+            <TabsTrigger value="reviews">Avis Reçus</TabsTrigger>
+          </TabsList>
+          <TabsContent value="profile" className="space-y-8 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Mon Profil</CardTitle>
+                <CardDescription>Gérez vos informations personnelles et vos préférences.</CardDescription>
+                {user && <p className="text-sm text-gray-500 pt-2">Inscrit depuis le {format(new Date(user.created_at), "d MMMM yyyy", { locale: fr })}</p>}
+              </CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <Avatar className="h-20 w-20">
+                        <AvatarImage src={profile?.avatar_url} alt={profile?.full_name} />
+                        <AvatarFallback><User /></AvatarFallback>
+                      </Avatar>
+                      <FormField
+                        control={form.control}
+                        name="avatar"
+                        render={({ field }) => (
+                          <FormItem className="flex-grow">
+                            <FormLabel>Photo de profil</FormLabel>
+                            <FormControl>
+                              <Input type="file" accept="image/*" onChange={(e) => field.onChange(e.target.files)} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="full_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Nom complet</FormLabel>
+                          <FormControl><Input {...field} /></FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="phone_number"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Numéro de téléphone</FormLabel>
+                            <FormControl><Input {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Ville</FormLabel>
+                            <FormControl><Input placeholder="Paris" {...field} /></FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name="is_public"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                          <div className="space-y-0.5">
+                            <FormLabel>Profil Public</FormLabel>
+                            <FormMessage>
+                              Si activé, d'autres utilisateurs pourront voir votre nom et photo.
+                            </FormMessage>
                           </div>
-                          <div>
-                            {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
-                            {isCompleted && !isRated && isWithinRatingWindow && (
-                              <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
-                            )}
-                            {isCompleted && isRated && (
-                              <Badge variant="secondary">Noté</Badge>
-                            )}
-                            {isCompleted && !isRated && !isWithinRatingWindow && (
-                              <Badge variant="outline">Expiré</Badge>
-                            )}
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Enregistrer les modifications
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Historique des rendez-vous</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <h3 className="font-semibold mb-2">Prochains rendez-vous</h3>
+                {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
+                  upcomingAppointments.length > 0 ? (
+                    <ul className="space-y-3 mb-6">
+                      {upcomingAppointments.map(app => (
+                        <li key={app.id} className="p-3 border rounded-md">
+                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                            <div>
+                              <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                              <p className="text-sm text-gray-500">chez {app.salons?.name}</p>
+                              <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                            </div>
+                            <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                              <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Modifier</Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild><Button variant="destructive" size="sm">Annuler</Button></AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader><AlertDialogTitle>Êtes-vous sûr(e) ?</AlertDialogTitle><AlertDialogDescription>Cette action est irréversible. Voulez-vous vraiment annuler ce rendez-vous ?</AlertDialogDescription></AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Non</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </div>
                           </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
-            }
-          </CardContent>
-        </Card>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous à venir.</p>
+                }
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Avis des Salons sur Vous</CardTitle>
-            <CardDescription>Voici les évaluations que les professionnels vous ont laissées.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
-              clientRatings.length > 0 ? (
-                <ul className="space-y-4">
-                  {clientRatings.map(rating => (
-                    <li key={rating.id} className="p-4 border rounded-lg">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="font-semibold">Avis de {rating.salons?.name || 'un salon'}</p>
-                          <p className="text-sm text-gray-500">{format(new Date(rating.created_at), "d MMMM yyyy", { locale: fr })}</p>
-                        </div>
-                        <StarRating rating={rating.rating} readonly />
-                      </div>
-                      {rating.comment && <p className="mt-2 text-sm text-gray-700 italic">"{rating.comment}"</p>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-center text-gray-500 py-4">Aucun salon ne vous a encore évalué.</p>
-              )
-            }
-          </CardContent>
-        </Card>
+                <h3 className="font-semibold mb-2">Rendez-vous passés</h3>
+                {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
+                  pastAppointments.length > 0 ? (
+                    <ul className="space-y-3">
+                      {pastAppointments.map(app => {
+                        const isCompleted = app.status === 'completed';
+                        const isRated = ratedAppointmentIds.has(app.id);
+                        const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Mes avis publiés</CardTitle>
-            <CardDescription>Retrouvez l'historique des évaluations que vous avez laissées.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
-              reviews.length > 0 ? (
-                <ul className="space-y-4">
-                  {reviews.map(review => (
-                    <li key={review.id} className="p-4 border rounded-lg">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="font-semibold">Avis pour {review.salons?.name || 'un salon'}</p>
-                          <p className="text-sm text-gray-500">{format(new Date(review.created_at), "d MMMM yyyy", { locale: fr })}</p>
-                        </div>
-                        <StarRating rating={review.rating} readonly />
-                      </div>
-                      {review.comment && <p className="mt-2 text-sm text-gray-700 italic">"{review.comment}"</p>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-center text-gray-500 py-4">Vous n'avez laissé aucun avis pour le moment.</p>
-              )
-            }
-          </CardContent>
-        </Card>
-
+                        return (
+                          <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                                <p className="text-sm">chez {app.salons?.name}</p>
+                                <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                              </div>
+                              <div>
+                                {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
+                                {isCompleted && !isRated && isWithinRatingWindow && (
+                                  <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
+                                )}
+                                {isCompleted && isRated && (
+                                  <Badge variant="secondary">Noté</Badge>
+                                )}
+                                {isCompleted && !isRated && !isWithinRatingWindow && (
+                                  <Badge variant="outline">Expiré</Badge>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
+                }
+              </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="reviews" className="space-y-8 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Avis des Salons sur Vous</CardTitle>
+                <CardDescription>Voici les évaluations que les professionnels vous ont laissées.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
+                  clientRatings.length > 0 ? (
+                    <ul className="space-y-4">
+                      {clientRatings.map(rating => (
+                        <li key={rating.id} className="p-4 border rounded-lg">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="font-semibold">Avis de {rating.salons?.name || 'un salon'}</p>
+                              <p className="text-sm text-gray-500">{format(new Date(rating.created_at), "d MMMM yyyy", { locale: fr })}</p>
+                            </div>
+                            <StarRating rating={rating.rating} readonly />
+                          </div>
+                          {rating.comment && <p className="mt-2 text-sm text-gray-700 italic">"{rating.comment}"</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-center text-gray-500 py-4">Aucun salon ne vous a encore évalué.</p>
+                  )
+                }
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
       <RescheduleAppointmentDialog
         appointment={rescheduleTarget}

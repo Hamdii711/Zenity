@@ -205,8 +205,9 @@ const ClientProfile = () => {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="profile">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="profile">Profil & Rendez-vous</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="profile">Profil</TabsTrigger>
+            <TabsTrigger value="history">Historique</TabsTrigger>
             <TabsTrigger value="reviews">Avis Reçus</TabsTrigger>
           </TabsList>
           <TabsContent value="profile" className="space-y-8 mt-6">
@@ -310,7 +311,7 @@ const ClientProfile = () => {
 
             <Card>
               <CardHeader>
-                <CardTitle>Historique des rendez-vous</CardTitle>
+                <CardTitle>Mes rendez-vous</CardTitle>
               </CardHeader>
               <CardContent>
                 <h3 className="font-semibold mb-2">Prochains rendez-vous</h3>
@@ -345,8 +346,60 @@ const ClientProfile = () => {
                   ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous à venir.</p>
                 }
 
-                <h3 className="font-semibold mb-2">Rendez-vous passés</h3>
+                <h3 className="font-semibold mb-2">Derniers rendez-vous passés</h3>
                 {loadingAppointments ? <Skeleton className="h-20 w-full" /> :
+                  pastAppointments.length > 0 ? (
+                    <>
+                      <ul className="space-y-3">
+                        {pastAppointments.slice(0, 5).map(app => {
+                          const isCompleted = app.status === 'completed';
+                          const isRated = ratedAppointmentIds.has(app.id);
+                          const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
+
+                          return (
+                            <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <p className="font-medium">{app.services?.name} avec {app.staff_members?.name}</p>
+                                  <p className="text-sm">chez {app.salons?.name}</p>
+                                  <p className="text-sm">{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</p>
+                                </div>
+                                <div>
+                                  {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
+                                  {isCompleted && !isRated && isWithinRatingWindow && (
+                                    <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
+                                  )}
+                                  {isCompleted && isRated && (
+                                    <Badge variant="secondary">Noté</Badge>
+                                  )}
+                                  {isCompleted && !isRated && !isWithinRatingWindow && (
+                                    <Badge variant="outline">Expiré</Badge>
+                                  )}
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {pastAppointments.length > 5 && (
+                        <Button variant="link" className="w-full mt-4" onClick={() => setActiveTab("history")}>
+                          Voir tout l'historique
+                        </Button>
+                      )}
+                    </>
+                  ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
+                }
+              </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="history" className="space-y-8 mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Historique complet</CardTitle>
+                <CardDescription>Retrouvez ici tous vos rendez-vous passés.</CardDescription>
+              </CardHeader>
+              <CardContent>
+              {loadingAppointments ? <Skeleton className="h-48 w-full" /> :
                   pastAppointments.length > 0 ? (
                     <ul className="space-y-3">
                       {pastAppointments.map(app => {

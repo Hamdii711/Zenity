@@ -84,6 +84,7 @@ const Index = () => {
     setLoadingAppointments(false);
   };
 
+  // Effect for redirection and data fetching based on role
   useEffect(() => {
     if (loading) return;
 
@@ -99,13 +100,19 @@ const Index = () => {
       }
     } else if (profile?.role === 'client') {
       fetchAppointmentsAndReviews();
-      const hasSeenPopup = localStorage.getItem('hasSeenWelcomePopup');
-      if (!hasSeenPopup) {
-        setWelcomePopupOpen(true);
-        localStorage.setItem('hasSeenWelcomePopup', 'true');
-      }
     }
   }, [session, profile, salon, loading, navigate]);
+
+  // Effect for one-time welcome popup
+  useEffect(() => {
+    if (loading || profile?.role !== 'client') return;
+
+    const hasSeenPopup = localStorage.getItem('hasSeenWelcomePopup');
+    if (!hasSeenPopup) {
+      setWelcomePopupOpen(true);
+      localStorage.setItem('hasSeenWelcomePopup', 'true');
+    }
+  }, [loading, profile]);
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase

@@ -22,6 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { ClientProfileDialog } from "@/components/salon/ClientProfileDialog";
+import { Badge } from "@/components/ui/badge";
 
 type Appointment = {
   id: string;
@@ -29,6 +30,7 @@ type Appointment = {
   client_id: string;
   service_id: string;
   staff_member_id: string;
+  status: string;
   profiles: { full_name: string | null } | null;
   services: { name: string | null; duration_minutes: number } | null;
   staff_members: { name: string | null } | null;
@@ -86,6 +88,7 @@ const SalonDashboard = () => {
         client_id: app.client_id,
         service_id: app.service_id,
         staff_member_id: app.staff_member_id,
+        status: app.status,
         profiles: { full_name: app.client_name },
         services: { name: app.service_name, duration_minutes: app.duration_minutes },
         staff_members: { name: app.staff_name },
@@ -100,7 +103,6 @@ const SalonDashboard = () => {
     const currentUserId = user?.id ?? null;
     const userChanged = currentUserId !== previousUserId;
     
-    // Si l'utilisateur a changé, reset et fetch immédiatement
     if (userChanged) {
       console.log('🔄 Dashboard: Changement utilisateur détecté', previousUserId, '→', currentUserId);
       setPreviousUserId(currentUserId);
@@ -112,11 +114,10 @@ const SalonDashboard = () => {
       return;
     }
     
-    // Si pas de changement d'utilisateur, fetch seulement si salon change
     if (salon && salon.id) {
       fetchDashboardData();
     }
-  }, [salon?.id, user?.id, previousUserId]); // Réagit aux changements de salon ET d'utilisateur
+  }, [salon?.id, user?.id, previousUserId]);
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
@@ -128,6 +129,20 @@ const SalonDashboard = () => {
       showError("Impossible d'annuler le rendez-vous.");
     } else {
       showSuccess("Rendez-vous annulé.");
+      fetchDashboardData();
+    }
+  };
+
+  const handleConfirmAppointment = async (appointmentId: string) => {
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: 'confirmed' })
+      .eq("id", appointmentId);
+
+    if (error) {
+      showError("Impossible de confirmer le rendez-vous.");
+    } else {
+      showSuccess("Rendez-vous confirmé.");
       fetchDashboardData();
     }
   };
@@ -178,7 +193,7 @@ const SalonDashboard = () => {
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>Rendez-vous du jour</CardTitle>
-              <CardDescription>Voici les rendez-vous confirmés pour aujourd'hui.</CardDescription>
+              <CardDescription>Voici les rendez-vous pour aujourd'hui.</CardDescription>
             </CardHeader>
             <CardContent>
               {loading ? <Skeleton className="h-48 w-full" /> :
@@ -203,37 +218,45 @@ const SalonDashboard = () => {
                               <div className="min-w-0 flex-1 py-1.5">
                                 <div className="text-sm text-gray-800">
                                   <span className="font-semibold">{app.services?.name}</span> pour <button onClick={() => setViewingClientId(app.client_id)} className="font-semibold hover:underline cursor-pointer">{app.profiles?.full_name}</button>
+                                  {app.status === 'pending' && <Badge variant="outline" className="ml-2">En attente</Badge>}
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
                                   avec {app.staff_members?.name}
                                 </div>
                               </div>
                               <div className="flex-shrink-0 self-center space-x-2">
-                                <Button variant="outline" size="sm" onClick={() => setRescheduleTarget({
-                                  id: app.id,
-                                  appointment_time: app.appointment_time,
-                                  service_id: app.service_id,
-                                  staff_member_id: app.staff_member_id,
-                                  profiles: { full_name: app.profiles?.full_name || null },
-                                  services: { name: app.services?.name || null, duration_minutes: app.services?.duration_minutes || 0 }
-                                })}>Déplacer</Button>
-                                <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                    <Button variant="destructive" size="sm">Annuler</Button>
-                                  </AlertDialogTrigger>
-                                  <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                      <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
-                                      <AlertDialogDescription>
-                                        Cette action est irréversible. Le client sera notifié.
-                                      </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                      <AlertDialogCancel>Non</AlertDialogCancel>
-                                      <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                  </AlertDialogContent>
-                                </AlertDialog>
+                                {app.status === 'pending' && (
+                                  <Button size="sm" onClick={() => handleConfirmAppointment(app.id)}>Confirmer</Button>
+                                )}
+                                {app.status === 'confirmed' && (
+                                  <>
+                                    <Button variant="outline" size="sm" onClick={() => setRescheduleTarget({
+                                      id: app.id,
+                                      appointment_time: app.appointment_time,
+                                      service_id: app.service_id,
+                                      staff_member_id: app.staff_member_id,
+                                      profiles: { full_name: app.profiles?.full_name || null },
+                                      services: { name: app.services?.name || null, duration_minutes: app.services?.duration_minutes || 0 }
+                                    })}>Déplacer</Button>
+                                    <AlertDialog>
+                                      <AlertDialogTrigger asChild>
+                                        <Button variant="destructive" size="sm">Annuler</Button>
+                                      </AlertDialogTrigger>
+                                      <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                          <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                                          <AlertDialogDescription>
+                                            Cette action est irréversible. Le client sera notifié.
+                                          </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                          <AlertDialogCancel>Non</AlertDialogCancel>
+                                          <AlertDialogAction onClick={() => handleCancelAppointment(app.id)}>Oui, annuler</AlertDialogAction>
+                                        </AlertDialogFooter>
+                                      </AlertDialogContent>
+                                    </AlertDialog>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -241,7 +264,7 @@ const SalonDashboard = () => {
                       ))}
                     </ul>
                   </div>
-                ) : <p className="text-sm text-gray-500 text-center py-12">Aucun rendez-vous confirmé pour aujourd'hui.</p>
+                ) : <p className="text-sm text-gray-500 text-center py-12">Aucun rendez-vous pour aujourd'hui.</p>
               }
             </CardContent>
           </Card>

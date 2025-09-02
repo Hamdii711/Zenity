@@ -55,7 +55,7 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClien
   const [viewingClientId, setViewingClientId] = useState<string | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
 
-  const handleStatusUpdate = async (appointmentId: string, status: 'cancelled_by_salon' | 'completed') => {
+  const handleStatusUpdate = async (appointmentId: string, status: 'cancelled_by_salon' | 'completed' | 'confirmed') => {
     const { error } = await supabase
       .from("appointments")
       .update({ status })
@@ -64,13 +64,19 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClien
     if (error) {
       showError("Impossible de mettre à jour le rendez-vous.");
     } else {
-      showSuccess(`Rendez-vous ${status === 'completed' ? 'marqué comme terminé' : 'annulé'}.`);
+      let message = "Rendez-vous mis à jour.";
+      if (status === 'completed') message = 'Rendez-vous marqué comme terminé.';
+      if (status === 'cancelled_by_salon') message = 'Rendez-vous annulé.';
+      if (status === 'confirmed') message = 'Rendez-vous confirmé.';
+      showSuccess(message);
       onAppointmentUpdate();
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'pending':
+        return <Badge variant="outline">En attente</Badge>;
       case 'confirmed':
         return <Badge variant="default">Confirmé</Badge>;
       case 'completed':
@@ -118,6 +124,9 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClien
                   <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
                   <TableCell>{getStatusBadge(app.status)}</TableCell>
                   <TableCell className="text-right space-x-2" onClick={(e) => e.stopPropagation()}>
+                    {app.status === 'pending' && (
+                      <Button size="sm" onClick={() => handleStatusUpdate(app.id, 'confirmed')}>Confirmer</Button>
+                    )}
                     {app.status === 'confirmed' && (
                       <>
                         <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(app.id, 'completed')}>Terminé</Button>

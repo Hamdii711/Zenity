@@ -4,15 +4,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User, MessageSquare } from "lucide-react";
+import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User, MessageSquare, Flag } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BookingWidget } from "@/components/salon/BookingWidget";
 import { SalonBadge } from "@/components/SalonBadge";
 import { StarRating } from "@/components/StarRating";
+import { useAuth } from "@/context/AuthContext";
+import { ReportReviewDialog } from "@/components/salon/ReportReviewDialog";
+import { Button } from "@/components/ui/button";
 
 type Salon = { 
   id: string; 
+  user_id: string;
   name: string; 
   logo_url: string; 
   address_line: string; 
@@ -59,6 +63,7 @@ const isUUID = (str: string) => {
 
 const PublicSalonPage = () => {
     const { salonId: identifier } = useParams<{ salonId: string }>();
+    const { user } = useAuth();
     const [salon, setSalon] = useState<Salon | null>(null);
     const [categories, setCategories] = useState<Category[]>([]);
     const [openingHours, setOpeningHours] = useState<OpeningHour[]>([]);
@@ -68,6 +73,7 @@ const PublicSalonPage = () => {
     const [averageRating, setAverageRating] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [reportingReviewId, setReportingReviewId] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchSalonData = async () => {
@@ -138,6 +144,7 @@ const PublicSalonPage = () => {
     if (error) return <div className="min-h-screen flex items-center justify-center"><p className="text-destructive">{error}</p></div>;
     if (!salon) return null;
 
+    const isOwner = user?.id === salon.user_id;
     const fullAddress = [salon.address_line, salon.postal_code, salon.city, salon.country].filter(Boolean).join(', ');
 
     return (
@@ -194,13 +201,22 @@ const PublicSalonPage = () => {
                                                 <AvatarFallback><User /></AvatarFallback>
                                             </Avatar>
                                             <div className="flex-1">
-                                                <div className="flex items-center gap-2 mb-1">
-                                                    <p className="font-semibold">{anonymizeName(review.profiles?.full_name)}</p>
-                                                    <StarRating rating={review.rating} readonly size="sm" />
+                                                <div className="flex justify-between items-start">
+                                                    <div>
+                                                        <div className="flex items-center gap-2 mb-1">
+                                                            <p className="font-semibold">{anonymizeName(review.profiles?.full_name)}</p>
+                                                            <StarRating rating={review.rating} readonly size="sm" />
+                                                        </div>
+                                                        <p className="text-sm text-gray-600 mb-1">
+                                                            {format(new Date(review.created_at), "d MMMM yyyy", { locale: fr })}
+                                                        </p>
+                                                    </div>
+                                                    {isOwner && (
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setReportingReviewId(review.id)}>
+                                                            <Flag className="h-4 w-4 text-gray-500" />
+                                                        </Button>
+                                                    )}
                                                 </div>
-                                                <p className="text-sm text-gray-600 mb-1">
-                                                    {format(new Date(review.created_at), "d MMMM yyyy", { locale: fr })}
-                                                </p>
                                                 {review.comment && (
                                                     <p className="text-sm text-gray-800">{review.comment}</p>
                                                 )}
@@ -264,6 +280,12 @@ const PublicSalonPage = () => {
                     )}
                 </div>
             </main>
+            <ReportReviewDialog
+                reviewId={reportingReviewId}
+                open={!!reportingReviewId}
+                onOpenChange={(isOpen) => !isOpen && setReportingReviewId(null)}
+                onReported={() => setReportingReviewId(null)}
+            />
         </div>
     );
 };

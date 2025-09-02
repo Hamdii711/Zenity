@@ -199,8 +199,14 @@ const ClientProfile = () => {
     return appointments.filter(app => showCancelled || (app.status !== 'cancelled' && app.status !== 'cancelled_by_salon'));
   }, [appointments, showCancelled]);
 
-  const upcomingAppointments = filteredAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
-  const pastAppointments = filteredAppointments.filter(a => new Date(a.appointment_time) <= new Date());
+  const upcomingAppointments = useMemo(() => {
+    return filteredAppointments.filter(a => new Date(a.appointment_time) > new Date());
+  }, [filteredAppointments]);
+
+  const pastAppointments = useMemo(() => {
+    return filteredAppointments.filter(a => new Date(a.appointment_time) <= new Date());
+  }, [filteredAppointments]);
+
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
 
   return (

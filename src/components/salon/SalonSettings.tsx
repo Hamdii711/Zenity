@@ -29,13 +29,34 @@ export const SalonSettings = () => {
   const publicUrl = `${window.location.origin}/salon/${salon.id}`;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(publicUrl).then(() => {
-      showSuccess("Lien copié dans le presse-papiers !");
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }).catch(() => {
-      showError("Impossible de copier le lien.");
-    });
+    // Utilise l'API moderne si disponible (contexte sécurisé)
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(publicUrl).then(() => {
+        showSuccess("Lien copié dans le presse-papiers !");
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => {
+        showError("Impossible de copier le lien.");
+      });
+    } else {
+      // Méthode de secours pour les contextes non sécurisés (HTTP, iframes)
+      const textArea = document.createElement("textarea");
+      textArea.value = publicUrl;
+      textArea.style.position = "absolute";
+      textArea.style.left = "-9999px";
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showSuccess("Lien copié dans le presse-papiers !");
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch (err) {
+        showError("Impossible de copier le lien.");
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    }
   };
 
   const handleStatusChange = async () => {

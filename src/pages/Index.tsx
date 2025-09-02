@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { showError, showSuccess } from "@/utils/toast";
-import { format, addHours, isBefore } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Calendar, Clock, PlusCircle, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
@@ -73,13 +73,18 @@ const Index = () => {
 
       const ratedIds = new Set(fetchedReviews.map(r => r.appointment_id));
       const toRate = fetchedAppointments.filter(app => {
-        if (app.status !== 'completed' || ratedIds.has(app.id) || !app.completed_at) {
-          return false;
-        }
-        const completedTime = new Date(app.completed_at).getTime();
-        const nowTime = new Date().getTime();
-        const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
-        return (nowTime - completedTime) < twentyFourHoursInMs;
+        // Condition 1: Status must be 'completed'
+        if (app.status !== 'completed') return false;
+        // Condition 2: Must not be already rated
+        if (ratedIds.has(app.id)) return false;
+        // Condition 3: Appointment time must be in the past
+        if (new Date(app.appointment_time) > new Date()) return false;
+        // Condition 4: Must have a completion date
+        if (!app.completed_at) return false;
+        // Condition 5: Must be within 24 hours of completion
+        const completedTime = new Date(app.completed_at);
+        const twentyFourHoursAfterCompletion = new Date(completedTime.getTime() + 24 * 60 * 60 * 1000);
+        return new Date() < twentyFourHoursAfterCompletion;
       });
 
       if (toRate.length > 0) {
@@ -149,13 +154,18 @@ const Index = () => {
 
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
   const appointmentsToRate = appointments.filter(app => {
-    if (app.status !== 'completed' || ratedAppointmentIds.has(app.id) || !app.completed_at) {
-        return false;
-    }
-    const completedTime = new Date(app.completed_at).getTime();
-    const nowTime = new Date().getTime();
-    const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
-    return (nowTime - completedTime) < twentyFourHoursInMs;
+    // Condition 1: Status must be 'completed'
+    if (app.status !== 'completed') return false;
+    // Condition 2: Must not be already rated
+    if (ratedAppointmentIds.has(app.id)) return false;
+    // Condition 3: Appointment time must be in the past
+    if (new Date(app.appointment_time) > new Date()) return false;
+    // Condition 4: Must have a completion date
+    if (!app.completed_at) return false;
+    // Condition 5: Must be within 24 hours of completion
+    const completedTime = new Date(app.completed_at);
+    const twentyFourHoursAfterCompletion = new Date(completedTime.getTime() + 24 * 60 * 60 * 1000);
+    return new Date() < twentyFourHoursAfterCompletion;
   });
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');

@@ -352,16 +352,13 @@ const ClientProfile = () => {
                     <>
                       <ul className="space-y-3">
                         {pastAppointments.slice(0, 5).map(app => {
-                          const isCompleted = app.status === 'completed';
                           const isRated = ratedAppointmentIds.has(app.id);
-                          
-                          let isWithinRatingWindow = false;
-                          if (app.completed_at) {
-                            const completedTime = new Date(app.completed_at).getTime();
-                            const nowTime = new Date().getTime();
-                            const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
-                            isWithinRatingWindow = (nowTime - completedTime) < twentyFourHoursInMs;
-                          }
+                          const isRatable = 
+                            app.status === 'completed' &&
+                            !isRated &&
+                            new Date(app.appointment_time) < new Date() &&
+                            !!app.completed_at &&
+                            new Date() < new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
 
                           return (
                             <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
@@ -373,13 +370,13 @@ const ClientProfile = () => {
                                 </div>
                                 <div>
                                   {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
-                                  {isCompleted && !isRated && isWithinRatingWindow && (
+                                  {isRatable && (
                                     <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
                                   )}
-                                  {isCompleted && isRated && (
+                                  {app.status === 'completed' && isRated && (
                                     <Badge variant="secondary">Noté</Badge>
                                   )}
-                                  {isCompleted && !isRated && !isWithinRatingWindow && (
+                                  {app.status === 'completed' && !isRatable && !isRated && (
                                     <Badge variant="outline">Expiré</Badge>
                                   )}
                                 </div>
@@ -410,16 +407,13 @@ const ClientProfile = () => {
                   pastAppointments.length > 0 ? (
                     <ul className="space-y-3">
                       {pastAppointments.map(app => {
-                        const isCompleted = app.status === 'completed';
                         const isRated = ratedAppointmentIds.has(app.id);
-                        
-                        let isWithinRatingWindow = false;
-                        if (app.completed_at) {
-                          const completedTime = new Date(app.completed_at).getTime();
-                          const nowTime = new Date().getTime();
-                          const twentyFourHoursInMs = 24 * 60 * 60 * 1000;
-                          isWithinRatingWindow = (nowTime - completedTime) < twentyFourHoursInMs;
-                        }
+                        const isRatable = 
+                          app.status === 'completed' &&
+                          !isRated &&
+                          new Date(app.appointment_time) < new Date() &&
+                          !!app.completed_at &&
+                          new Date() < new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
 
                         return (
                           <li key={app.id} className={`p-3 border rounded-md ${app.status.includes('cancelled') ? 'bg-red-50 text-gray-500' : ''}`}>
@@ -431,13 +425,13 @@ const ClientProfile = () => {
                               </div>
                               <div>
                                 {app.status.includes('cancelled') && <Badge variant="destructive">Annulé</Badge>}
-                                {isCompleted && !isRated && isWithinRatingWindow && (
+                                {isRatable && (
                                   <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
                                 )}
-                                {isCompleted && isRated && (
+                                {app.status === 'completed' && isRated && (
                                   <Badge variant="secondary">Noté</Badge>
                                 )}
-                                {isCompleted && !isRated && !isWithinRatingWindow && (
+                                {app.status === 'completed' && !isRatable && !isRated && (
                                   <Badge variant="outline">Expiré</Badge>
                                 )}
                               </div>

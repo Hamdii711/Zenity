@@ -15,22 +15,22 @@ export const SalonBadge = ({ badge, className }: SalonBadgeProps) => {
   let badgeClassName = "";
 
   if (badge === "Vérifié") {
-    icon = <Check className="h-3.5 w-3.5" />;
+    icon = <Check className="h-3 w-3" />;
     tooltipText = "Salon Vérifié";
     badgeClassName = "bg-blue-500 hover:bg-blue-600 text-white";
   } else if (badge === "Recommandé") {
-    icon = <Star className="h-3.5 w-3.5 fill-white" />;
+    icon = <Star className="h-3 w-3 fill-white" />;
     tooltipText = "Salon Recommandé";
     badgeClassName = "bg-amber-500 hover:bg-amber-600 text-white";
   } else {
-    return null; // Ne rien afficher pour les autres types de badges
+    return null;
   }
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <div className={className}>
-          <Badge className={`p-1.5 rounded-full ${badgeClassName}`}>
+          <Badge className={`p-1 rounded-full ${badgeClassName}`}>
             {icon}
           </Badge>
         </div>

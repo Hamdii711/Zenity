@@ -137,6 +137,8 @@ export const AdminUsersTable = ({ users, onUserUpdate }: AdminUsersTableProps) =
     switch (actionType) {
       case 'promoteAdmin': return `L'utilisateur ${selectedUser?.full_name} aura un accès complet au panneau d'administration.`;
       case 'demoteClient': return `L'utilisateur ${selectedUser?.full_name} perdra son accès au panneau d'administration.`;
+      case 'blockProfile': return `L'utilisateur ${selectedUser?.full_name} ne pourra plus se connecter à son compte.`;
+      case 'unblockProfile': return `L'utilisateur ${selectedUser?.full_name} pourra de nouveau se connecter à son compte.`;
       default: return "Cette action va modifier le statut de l'utilisateur/salon.";
     }
   };

@@ -69,6 +69,8 @@ const ClientProfile = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
+  const [activeTab, setActiveTab] = useState("profile");
+  const [averageRating, setAverageRating] = useState(0);
 
   const fetchAppointmentsAndReviews = async () => {
     if (!user) return;
@@ -104,6 +106,12 @@ const ClientProfile = () => {
       setAppointments(appointmentsData as Appointment[]);
       setReviews(reviewsData as FullReview[]);
       setClientRatings(clientRatingsData as ClientRating[]);
+      if (clientRatingsData && clientRatingsData.length > 0) {
+        const avg = clientRatingsData.reduce((sum, r) => sum + r.rating, 0) / clientRatingsData.length;
+        setAverageRating(avg);
+      } else {
+        setAverageRating(0);
+      }
     }
     setLoadingAppointments(false);
   };
@@ -177,6 +185,12 @@ const ClientProfile = () => {
     }
   };
 
+  const handleRatingClick = () => {
+    if (averageRating > 0) {
+      setActiveTab("reviews");
+    }
+  };
+
   const upcomingAppointments = appointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   const pastAppointments = appointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status !== 'confirmed');
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
@@ -190,7 +204,7 @@ const ClientProfile = () => {
             </Button>
         </div>
 
-        <Tabs defaultValue="profile">
+        <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="profile">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="profile">Profil & Rendez-vous</TabsTrigger>
             <TabsTrigger value="reviews">Avis Reçus</TabsTrigger>
@@ -199,7 +213,13 @@ const ClientProfile = () => {
             <Card>
               <CardHeader>
                 <CardTitle>Mon Profil</CardTitle>
-                <CardDescription>Gérez vos informations personnelles et vos préférences.</CardDescription>
+                {averageRating > 0 && (
+                  <div onClick={handleRatingClick} className="cursor-pointer flex items-center gap-2 pt-2">
+                    <StarRating rating={averageRating} readonly />
+                    <span className="text-xs text-gray-500 hover:underline">Votre note moyenne (voir les avis)</span>
+                  </div>
+                )}
+                <CardDescription className="pt-2">Gérez vos informations personnelles et vos préférences.</CardDescription>
                 {user && <p className="text-sm text-gray-500 pt-2">Inscrit depuis le {format(new Date(user.created_at), "d MMMM yyyy", { locale: fr })}</p>}
               </CardHeader>
               <CardContent>

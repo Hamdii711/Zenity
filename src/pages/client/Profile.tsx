@@ -51,11 +51,20 @@ type FullReview = {
   salons: { name: string } | null;
 };
 
+type ClientRating = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  salons: { name: string } | null;
+};
+
 const ClientProfile = () => {
   const { profile, user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reviews, setReviews] = useState<FullReview[]>([]);
+  const [clientRatings, setClientRatings] = useState<ClientRating[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
@@ -76,13 +85,24 @@ const ClientProfile = () => {
       .eq("client_id", user.id)
       .order("created_at", { ascending: false });
 
-    const [{ data: appointmentsData, error: appointmentsError }, { data: reviewsData, error: reviewsError }] = await Promise.all([appointmentsPromise, reviewsPromise]);
+    const clientRatingsPromise = supabase
+      .from("client_ratings")
+      .select("*, salons(name)")
+      .eq("client_id", user.id)
+      .order("created_at", { ascending: false });
 
-    if (appointmentsError || reviewsError) {
+    const [
+      { data: appointmentsData, error: appointmentsError }, 
+      { data: reviewsData, error: reviewsError },
+      { data: clientRatingsData, error: clientRatingsError }
+    ] = await Promise.all([appointmentsPromise, reviewsPromise, clientRatingsPromise]);
+
+    if (appointmentsError || reviewsError || clientRatingsError) {
       showError("Erreur lors de la récupération de vos données.");
     } else {
       setAppointments(appointmentsData as Appointment[]);
       setReviews(reviewsData as FullReview[]);
+      setClientRatings(clientRatingsData as ClientRating[]);
     }
     setLoadingAppointments(false);
   };
@@ -332,6 +352,35 @@ const ClientProfile = () => {
                   })}
                 </ul>
               ) : <p className="text-sm text-center text-gray-500 py-4">Aucun rendez-vous dans votre historique.</p>
+            }
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Avis des Salons sur Vous</CardTitle>
+            <CardDescription>Voici les évaluations que les professionnels vous ont laissées.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
+              clientRatings.length > 0 ? (
+                <ul className="space-y-4">
+                  {clientRatings.map(rating => (
+                    <li key={rating.id} className="p-4 border rounded-lg">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold">Avis de {rating.salons?.name || 'un salon'}</p>
+                          <p className="text-sm text-gray-500">{format(new Date(rating.created_at), "d MMMM yyyy", { locale: fr })}</p>
+                        </div>
+                        <StarRating rating={rating.rating} readonly />
+                      </div>
+                      {rating.comment && <p className="mt-2 text-sm text-gray-700 italic">"{rating.comment}"</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-center text-gray-500 py-4">Aucun salon ne vous a encore évalué.</p>
+              )
             }
           </CardContent>
         </Card>

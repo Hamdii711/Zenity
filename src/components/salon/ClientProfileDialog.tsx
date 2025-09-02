@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { User, ShieldOff, MapPin, Calendar, BarChart2, History, Ban, Loader2 } from "lucide-react";
+import { User, ShieldOff, MapPin, Calendar, BarChart2, History, Ban, Loader2, ShieldCheck } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "../ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "../ui/alert-dialog";
 import { showError, showSuccess } from "@/utils/toast";
+import { StarRating } from "../StarRating";
 
 type Profile = {
   full_name: string;
@@ -38,6 +39,13 @@ type Stats = {
   cancelled_appointments: number;
 };
 
+type ClientRating = {
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  salon_name: string;
+};
+
 type ClientProfileDialogProps = {
   clientId: string | null;
   open: boolean;
@@ -49,6 +57,8 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<AppointmentHistory[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [clientRatings, setClientRatings] = useState<ClientRating[] | null>(null);
+  const [averageClientRating, setAverageClientRating] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const [loadingBlockStatus, setLoadingBlockStatus] = useState(false);
@@ -60,6 +70,8 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
     setProfile(null);
     setHistory(null);
     setStats(null);
+    setClientRatings(null);
+    setAverageClientRating(0);
     setIsBlocked(false);
 
     const profilePromise = supabase
@@ -79,8 +91,10 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
       .eq('salon_id', salon.id)
       .eq('client_id', clientId)
       .maybeSingle();
+      
+    const ratingsPromise = supabase.rpc('get_client_ratings', { p_client_id: clientId });
 
-    const [profileRes, historyRes, blockStatusRes] = await Promise.all([profilePromise, historyPromise, blockStatusPromise]);
+    const [profileRes, historyRes, blockStatusRes, ratingsRes] = await Promise.all([profilePromise, historyPromise, blockStatusPromise, ratingsPromise]);
 
     if (profileRes.data) {
       setProfile(profileRes.data);
@@ -97,6 +111,14 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
 
     if (blockStatusRes.data) {
       setIsBlocked(true);
+    }
+
+    if (ratingsRes.data) {
+      setClientRatings(ratingsRes.data);
+      if (ratingsRes.data.length > 0) {
+        const avg = ratingsRes.data.reduce((sum: number, r: ClientRating) => sum + r.rating, 0) / ratingsRes.data.length;
+        setAverageClientRating(avg);
+      }
     }
 
     setLoading(false);
@@ -186,6 +208,33 @@ export const ClientProfileDialog = ({ clientId, open, onOpenChange }: ClientProf
                 {profile.created_at && <p className="text-sm text-gray-500 flex items-center mt-1"><Calendar className="h-4 w-4 mr-1.5" /> Membre depuis {format(new Date(profile.created_at), "MMMM yyyy", { locale: fr })}</p>}
               </div>
             </div>
+
+            {clientRatings && (
+              <div>
+                <h3 className="text-sm font-semibold mb-2 flex items-center"><ShieldCheck className="h-4 w-4 mr-2" />Évaluation du client (tous salons)</h3>
+                {clientRatings.length > 0 ? (
+                  <div className="p-3 border rounded-lg space-y-3">
+                    <div className="flex items-center gap-2">
+                      <StarRating rating={averageClientRating} readonly />
+                      <span className="text-xs text-gray-500">({averageClientRating.toFixed(1)} / 5 sur {clientRatings.length} avis)</span>
+                    </div>
+                    <div className="space-y-2 max-h-32 overflow-y-auto pr-2">
+                      {clientRatings.map((rating, i) => (
+                        <div key={i} className="text-xs border-t pt-2">
+                          <div className="flex justify-between items-center">
+                            <p className="font-semibold">{rating.salon_name}</p>
+                            <StarRating rating={rating.rating} readonly size="sm" />
+                          </div>
+                          {rating.comment && <p className="italic text-gray-600">"{rating.comment}"</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-center text-gray-500 p-3 border rounded-lg">Ce client n'a pas encore été évalué.</p>
+                )}
+              </div>
+            )}
 
             {stats && (
               <div>

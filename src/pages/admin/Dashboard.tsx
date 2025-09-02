@@ -8,6 +8,7 @@ import { showError } from "@/utils/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalyticsTab } from "@/components/admin/AnalyticsTab";
 import { AuditLogTab } from "@/components/admin/AuditLogTab";
+import { SalonsTab, SalonData } from "@/components/admin/SalonsTab";
 
 type AdminStats = {
   total_users: number;
@@ -30,14 +31,16 @@ export type UserData = {
 const AdminDashboard = () => {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<UserData[]>([]);
+  const [salons, setSalons] = useState<SalonData[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
     setLoading(true);
     const statsPromise = supabase.rpc('get_admin_stats');
     const usersPromise = supabase.rpc('get_all_users_and_salons');
+    const salonsPromise = supabase.rpc('get_all_salons_for_admin');
 
-    const [statsRes, usersRes] = await Promise.all([statsPromise, usersPromise]);
+    const [statsRes, usersRes, salonsRes] = await Promise.all([statsPromise, usersPromise, salonsPromise]);
 
     if (statsRes.error) {
       showError("Erreur de chargement des statistiques.");
@@ -52,6 +55,14 @@ const AdminDashboard = () => {
     } else {
       setUsers(usersRes.data as UserData[]);
     }
+
+    if (salonsRes.error) {
+      showError("Erreur de chargement des salons.");
+      console.error(salonsRes.error);
+    } else {
+      setSalons(salonsRes.data as SalonData[]);
+    }
+
     setLoading(false);
   };
 
@@ -65,9 +76,10 @@ const AdminDashboard = () => {
         <h1 className="text-3xl font-bold text-gray-900 mb-6">Tableau de bord Administrateur</h1>
         
         <Tabs defaultValue="overview">
-          <TabsList className="mb-6">
+          <TabsList className="mb-6 grid w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
-            <TabsTrigger value="analytics">Analyse détaillée</TabsTrigger>
+            <TabsTrigger value="salons">Salons</TabsTrigger>
+            <TabsTrigger value="analytics">Analyse</TabsTrigger>
             <TabsTrigger value="audit">Journal d'audit</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
@@ -82,6 +94,16 @@ const AdminDashboard = () => {
               </CardHeader>
               <CardContent>
                 {loading ? <Skeleton className="h-96 w-full" /> : <AdminUsersTable users={users} onUserUpdate={fetchData} />}
+              </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="salons">
+            <Card>
+              <CardHeader>
+                <CardTitle>Gestion des Salons</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {loading ? <Skeleton className="h-96 w-full" /> : <SalonsTab salons={salons} onSalonUpdate={fetchData} />}
               </CardContent>
             </Card>
           </TabsContent>

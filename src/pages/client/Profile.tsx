@@ -20,6 +20,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 import { Badge } from "@/components/ui/badge";
+import { StarRating } from "@/components/StarRating";
 
 const profileSchema = z.object({
   full_name: z.string().min(2, { message: "Le nom complet est requis." }),
@@ -41,15 +42,20 @@ type Appointment = {
   staff_member_id: string;
 };
 
-type Review = {
+type FullReview = {
+  id: string;
   appointment_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  salons: { name: string } | null;
 };
 
 const ClientProfile = () => {
   const { profile, user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<FullReview[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
@@ -66,8 +72,9 @@ const ClientProfile = () => {
 
     const reviewsPromise = supabase
       .from("reviews")
-      .select("appointment_id")
-      .eq("client_id", user.id);
+      .select("*, salons(name)")
+      .eq("client_id", user.id)
+      .order("created_at", { ascending: false });
 
     const [{ data: appointmentsData, error: appointmentsError }, { data: reviewsData, error: reviewsError }] = await Promise.all([appointmentsPromise, reviewsPromise]);
 
@@ -75,7 +82,7 @@ const ClientProfile = () => {
       showError("Erreur lors de la récupération de vos données.");
     } else {
       setAppointments(appointmentsData as Appointment[]);
-      setReviews(reviewsData as Review[]);
+      setReviews(reviewsData as FullReview[]);
     }
     setLoadingAppointments(false);
   };
@@ -328,6 +335,36 @@ const ClientProfile = () => {
             }
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Mes avis publiés</CardTitle>
+            <CardDescription>Retrouvez l'historique des évaluations que vous avez laissées.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loadingAppointments ? <Skeleton className="h-24 w-full" /> :
+              reviews.length > 0 ? (
+                <ul className="space-y-4">
+                  {reviews.map(review => (
+                    <li key={review.id} className="p-4 border rounded-lg">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold">Avis pour {review.salons?.name || 'un salon'}</p>
+                          <p className="text-sm text-gray-500">{format(new Date(review.created_at), "d MMMM yyyy", { locale: fr })}</p>
+                        </div>
+                        <StarRating rating={review.rating} readonly />
+                      </div>
+                      {review.comment && <p className="mt-2 text-sm text-gray-700 italic">"{review.comment}"</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-center text-gray-500 py-4">Vous n'avez laissé aucun avis pour le moment.</p>
+              )
+            }
+          </CardContent>
+        </Card>
+
       </div>
       <RescheduleAppointmentDialog
         appointment={rescheduleTarget}

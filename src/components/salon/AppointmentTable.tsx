@@ -27,28 +27,33 @@ import { fr } from "date-fns/locale";
 import { AppointmentDetailsDialog } from "./AppointmentDetailsDialog";
 import { RescheduleAppointmentDialog } from "./RescheduleAppointmentDialog";
 import { ClientProfileDialog } from "./ClientProfileDialog";
+import { RateClientDialog } from "./RateClientDialog";
 
 type Appointment = {
   id: string;
   appointment_time: string;
   client_id: string;
   status: string;
+  completed_at: string | null;
   profiles: { full_name: string; email: string | null; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
   service_id: string;
   staff_member_id: string;
+  salon_id: string;
 };
 
 type AppointmentTableProps = {
   appointments: Appointment[];
   onAppointmentUpdate: () => void;
+  ratedClientAppointmentIds: Set<string>;
 };
 
-export const AppointmentTable = ({ appointments, onAppointmentUpdate }: AppointmentTableProps) => {
+export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClientAppointmentIds }: AppointmentTableProps) => {
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [viewingClientId, setViewingClientId] = useState<string | null>(null);
+  const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
 
   const handleStatusUpdate = async (appointmentId: string, status: 'cancelled_by_salon' | 'completed') => {
     const { error } = await supabase
@@ -94,47 +99,58 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
         </TableHeader>
         <TableBody>
           {appointments.length > 0 ? (
-            appointments.map((app) => (
-              <TableRow key={app.id} onClick={() => setSelectedAppointment(app)} className="cursor-pointer hover:bg-muted/50">
-                <TableCell>
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); setViewingClientId(app.client_id); }} 
-                    className="hover:underline"
-                  >
-                    {app.profiles?.full_name || 'N/A'}
-                  </button>
-                </TableCell>
-                <TableCell>{app.services?.name || 'N/A'}</TableCell>
-                <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
-                <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
-                <TableCell>{getStatusBadge(app.status)}</TableCell>
-                <TableCell className="text-right space-x-2" onClick={(e) => e.stopPropagation()}>
-                  {app.status === 'confirmed' && (
-                    <>
-                      <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(app.id, 'completed')}>Terminé</Button>
-                      <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Déplacer</Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="destructive" size="sm">Annuler</Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              Cette action est irréversible. Le client sera notifié.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Non</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleStatusUpdate(app.id, 'cancelled_by_salon')}>Oui, annuler</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))
+            appointments.map((app) => {
+              const isCompleted = app.status === 'completed';
+              const isRated = ratedClientAppointmentIds.has(app.id);
+              const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
+
+              return (
+                <TableRow key={app.id} onClick={() => setSelectedAppointment(app)} className="cursor-pointer hover:bg-muted/50">
+                  <TableCell>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); setViewingClientId(app.client_id); }} 
+                      className="hover:underline"
+                    >
+                      {app.profiles?.full_name || 'N/A'}
+                    </button>
+                  </TableCell>
+                  <TableCell>{app.services?.name || 'N/A'}</TableCell>
+                  <TableCell>{app.staff_members?.name || 'N/A'}</TableCell>
+                  <TableCell>{format(new Date(app.appointment_time), "d MMMM yyyy 'à' HH:mm", { locale: fr })}</TableCell>
+                  <TableCell>{getStatusBadge(app.status)}</TableCell>
+                  <TableCell className="text-right space-x-2" onClick={(e) => e.stopPropagation()}>
+                    {app.status === 'confirmed' && (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => handleStatusUpdate(app.id, 'completed')}>Terminé</Button>
+                        <Button variant="outline" size="sm" onClick={() => setRescheduleTarget(app)}>Déplacer</Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button variant="destructive" size="sm">Annuler</Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Annuler ce rendez-vous ?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Cette action est irréversible. Le client sera notifié.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Non</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleStatusUpdate(app.id, 'cancelled_by_salon')}>Oui, annuler</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </>
+                    )}
+                    {isCompleted && !isRated && isWithinRatingWindow && (
+                      <Button size="sm" onClick={() => setRatingTarget(app)}>Noter le client</Button>
+                    )}
+                    {isCompleted && isRated && <Badge variant="secondary">Client noté</Badge>}
+                    {isCompleted && !isRated && !isWithinRatingWindow && <Badge variant="outline">Expiré</Badge>}
+                  </TableCell>
+                </TableRow>
+              );
+            })
           ) : (
             <TableRow>
               <TableCell colSpan={6} className="h-24 text-center">
@@ -162,6 +178,15 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate }: Appointm
         clientId={viewingClientId}
         open={!!viewingClientId}
         onOpenChange={() => setViewingClientId(null)}
+      />
+      <RateClientDialog
+        appointment={ratingTarget}
+        open={!!ratingTarget}
+        onOpenChange={(isOpen) => !isOpen && setRatingTarget(null)}
+        onRated={() => {
+          setRatingTarget(null);
+          onAppointmentUpdate();
+        }}
       />
     </>
   );

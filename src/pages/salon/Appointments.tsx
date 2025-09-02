@@ -11,24 +11,23 @@ import { showError } from "@/utils/toast";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 
 type Appointment = {
   id: string;
   appointment_time: string;
   client_id: string;
   status: string;
+  completed_at: string | null;
   profiles: { full_name: string; email: string | null; phone_number: string | null; } | null;
   services: { name: string; price: number; duration_minutes: number; } | null;
   staff_members: { name: string } | null;
   service_id: string;
   staff_member_id: string;
+  salon_id: string;
+};
+
+type ClientRating = {
+  appointment_id: string;
 };
 
 const ITEMS_PER_PAGE = 20;
@@ -36,6 +35,7 @@ const ITEMS_PER_PAGE = 20;
 const SalonAppointments = () => {
   const { salon, user } = useAuth();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [clientRatings, setClientRatings] = useState<ClientRating[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState("all");
@@ -50,15 +50,29 @@ const SalonAppointments = () => {
   const fetchAppointments = async () => {
     if (!salon) return;
     setLoading(true);
-    const { data, error } = await supabase
+    const appointmentsPromise = supabase
       .rpc('get_salon_appointments', { p_salon_id: salon.id });
+    
+    const ratingsPromise = supabase
+      .from("client_ratings")
+      .select("appointment_id")
+      .eq("salon_id", salon.id);
 
-    if (error) {
+    const [appointmentsRes, ratingsRes] = await Promise.all([appointmentsPromise, ratingsPromise]);
+
+    if (appointmentsRes.error) {
       showError("Erreur lors de la récupération des rendez-vous.");
-      console.error(error);
+      console.error(appointmentsRes.error);
     } else {
-      setAppointments(data as Appointment[]);
+      setAppointments(appointmentsRes.data.map((a: any) => ({...a, salon_id: salon.id})) as Appointment[]);
     }
+
+    if (ratingsRes.error) {
+      showError("Erreur lors de la récupération des évaluations clients.");
+    } else {
+      setClientRatings(ratingsRes.data as ClientRating[]);
+    }
+
     setLoading(false);
   };
 
@@ -66,25 +80,20 @@ const SalonAppointments = () => {
     const currentUserId = user?.id ?? null;
     const userChanged = currentUserId !== previousUserId;
     
-    // Si l'utilisateur a changé, reset et fetch immédiatement
     if (userChanged) {
-      console.log('🔄 Appointments: Changement utilisateur détecté', previousUserId, '→', currentUserId);
       setPreviousUserId(currentUserId);
       setAppointments([]);
-      setSearchTerm("");
-      setSelectedServiceId("all");
-      setSelectedStaffId("all");
+      setClientRatings([]);
       if (salon) {
         fetchAppointments();
       }
       return;
     }
     
-    // Si pas de changement d'utilisateur, fetch seulement si salon change
     if (salon && salon.id) {
       fetchAppointments();
     }
-  }, [salon?.id, user?.id, previousUserId]); // Réagit aux changements de salon ET d'utilisateur
+  }, [salon?.id, user?.id, previousUserId]);
 
   useEffect(() => {
     setUpcomingCurrentPage(1);
@@ -145,6 +154,8 @@ const SalonAppointments = () => {
     (pastCurrentPage - 1) * ITEMS_PER_PAGE,
     pastCurrentPage * ITEMS_PER_PAGE
   );
+
+  const ratedClientAppointmentIds = new Set(clientRatings.map(r => r.appointment_id));
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
@@ -214,7 +225,7 @@ const SalonAppointments = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                    <AppointmentTable appointments={paginatedUpcomingAppointments} onAppointmentUpdate={fetchAppointments} />
+                    <AppointmentTable appointments={paginatedUpcomingAppointments} onAppointmentUpdate={fetchAppointments} ratedClientAppointmentIds={ratedClientAppointmentIds} />
                     {upcomingTotalPages > 1 && (
                       <div className="mt-4 flex justify-center items-center gap-4">
                         <button
@@ -250,7 +261,7 @@ const SalonAppointments = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                    <AppointmentTable appointments={paginatedPastAppointments} onAppointmentUpdate={fetchAppointments} />
+                    <AppointmentTable appointments={paginatedPastAppointments} onAppointmentUpdate={fetchAppointments} ratedClientAppointmentIds={ratedClientAppointmentIds} />
                      {pastTotalPages > 1 && (
                       <div className="mt-4 flex justify-center items-center gap-4">
                         <button

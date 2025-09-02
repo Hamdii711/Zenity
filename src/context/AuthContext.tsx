@@ -51,6 +51,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [salon, setSalon] = useState<Salon | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const signOut = async () => {
+    localStorage.removeItem('admin-original-session');
+    await supabase.auth.signOut();
+  };
+
   const fetchProfileAndSalon = async (currentUser: User | null) => {
     if (!currentUser) {
       setProfile(null);
@@ -100,15 +105,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (session?.user) {
           const { profile: fetchedProfile } = await fetchProfileAndSalon(session.user);
           
-          // **LA CORRECTION EST ICI**
-          // Si l'utilisateur est connecté mais que son profil est inactif, on le déconnecte.
           if (event === 'SIGNED_IN' && fetchedProfile && !fetchedProfile.is_active) {
             showError("Votre compte a été suspendu. Veuillez contacter le support.");
-            await supabase.auth.signOut();
-            setProfile(null);
-            setSalon(null);
-            setSession(null);
-            setUser(null);
+            await signOut();
           }
         } else {
           setProfile(null);
@@ -124,16 +123,46 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, []);
 
+  // **LA CORRECTION EST ICI**
+  // Écoute en temps réel les changements sur le profil de l'utilisateur connecté
+  useEffect(() => {
+    if (!user) return;
+
+    const handleProfileUpdate = (payload: any) => {
+      const newProfile = payload.new as Profile;
+      if (newProfile.id === user.id && !newProfile.is_active) {
+        showError("Votre compte a été suspendu par un administrateur.");
+        signOut();
+      } else if (newProfile.id === user.id) {
+        // Met à jour le profil local si d'autres informations changent
+        setProfile(newProfile);
+      }
+    };
+
+    const channel = supabase
+      .channel('profile-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${user.id}`,
+        },
+        handleProfileUpdate
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
   const refreshAuthData = async () => {
     setLoading(true);
     const { data: { session } } = await supabase.auth.getSession();
     await fetchProfileAndSalon(session?.user ?? null);
     setLoading(false);
-  };
-
-  const signOut = async () => {
-    localStorage.removeItem('admin-original-session');
-    await supabase.auth.signOut();
   };
 
   const updateProfile = (newProfileData: Partial<Profile>) => {

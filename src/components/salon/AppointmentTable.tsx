@@ -102,7 +102,6 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClien
             appointments.map((app) => {
               const isCompleted = app.status === 'completed';
               const isRated = ratedClientAppointmentIds.has(app.id);
-              const isWithinRatingWindow = app.completed_at && new Date() <= new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
 
               return (
                 <TableRow key={app.id} onClick={() => setSelectedAppointment(app)} className="cursor-pointer hover:bg-muted/50">
@@ -142,11 +141,10 @@ export const AppointmentTable = ({ appointments, onAppointmentUpdate, ratedClien
                         </AlertDialog>
                       </>
                     )}
-                    {isCompleted && !isRated && isWithinRatingWindow && (
+                    {isCompleted && !isRated && (
                       <Button size="sm" onClick={() => setRatingTarget(app)}>Noter le client</Button>
                     )}
                     {isCompleted && isRated && <Badge variant="secondary">Client noté</Badge>}
-                    {isCompleted && !isRated && !isWithinRatingWindow && <Badge variant="outline">Expiré</Badge>}
                   </TableCell>
                 </TableRow>
               );

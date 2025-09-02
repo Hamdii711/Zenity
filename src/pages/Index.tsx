@@ -14,6 +14,7 @@ import { Calendar, Clock, PlusCircle, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 import { AppointmentsToRateDialog } from "@/components/client/AppointmentsToRateDialog";
+import { WelcomePopup } from "@/components/WelcomePopup";
 
 type Appointment = {
   id: string;
@@ -40,6 +41,7 @@ const Index = () => {
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
   const [isRateSummaryOpen, setRateSummaryOpen] = useState(false);
+  const [isWelcomePopupOpen, setWelcomePopupOpen] = useState(false);
 
   const fetchAppointmentsAndReviews = async () => {
     if (!session?.user) return;
@@ -97,6 +99,11 @@ const Index = () => {
       }
     } else if (profile?.role === 'client') {
       fetchAppointmentsAndReviews();
+      const hasSeenPopup = localStorage.getItem('hasSeenWelcomePopup');
+      if (!hasSeenPopup) {
+        setWelcomePopupOpen(true);
+        localStorage.setItem('hasSeenWelcomePopup', 'true');
+      }
     }
   }, [session, profile, salon, loading, navigate]);
 
@@ -142,6 +149,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
+      <WelcomePopup open={isWelcomePopupOpen} onOpenChange={setWelcomePopupOpen} />
       <div className="max-w-4xl mx-auto">
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
           <div>

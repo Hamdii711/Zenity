@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Building, MapPin } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 
 type Salon = {
   id: string;
@@ -13,6 +14,7 @@ type Salon = {
   category: string | null;
   city: string | null;
   logo_url: string | null;
+  badge: string | null;
 };
 
 const Salons = () => {
@@ -25,7 +27,7 @@ const Salons = () => {
       setLoading(true);
       const { data, error } = await supabase
         .from("salons")
-        .select("id, name, category, city, logo_url")
+        .select("id, name, category, city, logo_url, badge")
         .eq("is_active", true)
         .eq("is_public", true);
 
@@ -67,7 +69,8 @@ const Salons = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredSalons.map(salon => (
               <Link to={`/salon/${salon.id}`} key={salon.id} className="group">
-                <Card className="h-full transition-all group-hover:shadow-lg">
+                <Card className="h-full transition-all group-hover:shadow-lg relative">
+                  {salon.badge && <Badge className="absolute top-3 right-3">{salon.badge}</Badge>}
                   <CardHeader className="flex-row items-center gap-4">
                     <Avatar className="h-12 w-12">
                       <AvatarImage src={salon.logo_url || undefined} />

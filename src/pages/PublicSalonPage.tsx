@@ -8,8 +8,9 @@ import { Building, Clock, MapPin, Phone, Scissors, CalendarX2, Users, User } fro
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { BookingWidget } from "@/components/salon/BookingWidget";
+import { Badge } from "@/components/ui/badge";
 
-type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; };
+type Salon = { id: string; name: string; logo_url: string; address_line: string; city: string; postal_code: string; country: string; phone_number: string; category: string | null; badge: string | null; };
 type Service = { id: string; name: string; price: number; duration_minutes: number; };
 type Category = { id: string; name: string; services: Service[]; };
 type OpeningHour = { day_of_week: number; open_time: string; close_time: string; is_closed: boolean; };
@@ -33,7 +34,7 @@ const PublicSalonPage = () => {
             if (!salonId) return;
             setLoading(true);
             
-            const { data: salonData, error: salonError } = await supabase.from("salons").select("*").eq("id", salonId).single();
+            const { data: salonData, error: salonError } = await supabase.from("salons").select("*, badge").eq("id", salonId).single();
             if (salonError || !salonData) {
                 setError("Salon non trouvé.");
                 setLoading(false);
@@ -81,7 +82,10 @@ const PublicSalonPage = () => {
                         <AvatarFallback><Building /></AvatarFallback>
                     </Avatar>
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">{salon.name}</h1>
+                        <div className="flex items-center gap-3">
+                          <h1 className="text-3xl font-bold text-gray-900">{salon.name}</h1>
+                          {salon.badge && <Badge variant="secondary">{salon.badge}</Badge>}
+                        </div>
                         {salon.category && <p className="text-lg text-primary font-medium">{salon.category}</p>}
                         {fullAddress && <p className="text-gray-600 mt-1 flex items-center"><MapPin className="h-4 w-4 mr-2" />{fullAddress}</p>}
                         {salon.phone_number && <p className="text-gray-600 mt-1 flex items-center"><Phone className="h-4 w-4 mr-2" />{salon.phone_number}</p>}

@@ -5,11 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { MoreHorizontal, Ban, CheckCircle2, Eye, LogIn, Globe, Lock } from "lucide-react";
+import { MoreHorizontal, Ban, CheckCircle2, Eye, LogIn, Globe, Lock, Star, Info } from "lucide-react";
 import { showError, showSuccess, showLoading, dismissToast } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Link } from "react-router-dom";
+import { AdminSalonDetailsDialog } from "./AdminSalonDetailsDialog";
 
 export type SalonData = {
   id: string;
@@ -21,6 +22,7 @@ export type SalonData = {
   user_id: string;
   owner_name: string;
   owner_email: string;
+  badge: string | null;
 };
 
 type SalonsTabProps = {
@@ -31,12 +33,23 @@ type SalonsTabProps = {
 export const SalonsTab = ({ salons, onSalonUpdate }: SalonsTabProps) => {
   const [isAlertOpen, setAlertOpen] = useState(false);
   const [selectedSalon, setSelectedSalon] = useState<SalonData | null>(null);
+  const [detailsSalon, setDetailsSalon] = useState<SalonData | null>(null);
   const [actionType, setActionType] = useState<"activate" | "deactivate" | "makePublic" | "makePrivate">("activate");
 
   const handleActionClick = (salon: SalonData, action: typeof actionType) => {
     setSelectedSalon(salon);
     setActionType(action);
     setAlertOpen(true);
+  };
+
+  const handleBadgeUpdate = async (salon: SalonData, badge: string | null) => {
+    const { error } = await supabase.rpc('admin_update_salon_badge', { p_salon_id: salon.id, p_badge_text: badge });
+    if (error) {
+      showError(error.message);
+    } else {
+      showSuccess("Badge du salon mis à jour.");
+      onSalonUpdate();
+    }
   };
 
   const handleImpersonate = async (user: { id: string, name: string }) => {
@@ -108,7 +121,10 @@ export const SalonsTab = ({ salons, onSalonUpdate }: SalonsTabProps) => {
           {salons.map((salon) => (
             <TableRow key={salon.id}>
               <TableCell>
-                <div className="font-medium">{salon.name}</div>
+                <div className="font-medium flex items-center gap-2">
+                  {salon.name}
+                  {salon.badge && <Badge variant="secondary">{salon.badge}</Badge>}
+                </div>
                 <div className="text-sm text-muted-foreground">{salon.city || 'Ville non spécifiée'}</div>
               </TableCell>
               <TableCell>
@@ -127,9 +143,16 @@ export const SalonsTab = ({ salons, onSalonUpdate }: SalonsTabProps) => {
                   <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => setDetailsSalon(salon)}><Info className="mr-2 h-4 w-4" />Voir les détails</DropdownMenuItem>
                     <DropdownMenuItem asChild><Link to={`/salon/${salon.id}`} target="_blank"><Eye className="mr-2 h-4 w-4" />Voir la page</Link></DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleImpersonate({ id: salon.user_id, name: salon.owner_name })}><LogIn className="mr-2 h-4 w-4" />Se connecter en tant que</DropdownMenuItem>
                     <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Badges</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => handleBadgeUpdate(salon, "Vérifié")}><Star className="mr-2 h-4 w-4" />Marquer "Vérifié"</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBadgeUpdate(salon, "Recommandé")}><Star className="mr-2 h-4 w-4" />Marquer "Recommandé"</DropdownMenuItem>
+                    {salon.badge && <DropdownMenuItem onClick={() => handleBadgeUpdate(salon, null)}>Retirer le badge</DropdownMenuItem>}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Statut</DropdownMenuLabel>
                     {salon.is_active ? 
                       <DropdownMenuItem onClick={() => handleActionClick(salon, "deactivate")}><Ban className="mr-2 h-4 w-4" />Désactiver le salon</DropdownMenuItem> :
                       <DropdownMenuItem onClick={() => handleActionClick(salon, "activate")}><CheckCircle2 className="mr-2 h-4 w-4" />Activer le salon</DropdownMenuItem>
@@ -157,6 +180,11 @@ export const SalonsTab = ({ salons, onSalonUpdate }: SalonsTabProps) => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <AdminSalonDetailsDialog
+        salon={detailsSalon}
+        open={!!detailsSalon}
+        onOpenChange={(isOpen) => !isOpen && setDetailsSalon(null)}
+      />
     </>
   );
 };

@@ -15,6 +15,7 @@ import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppoi
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
 import { AppointmentsToRateDialog } from "@/components/client/AppointmentsToRateDialog";
 import { WelcomePopup } from "@/components/WelcomePopup";
+import { StarRating } from "@/components/StarRating";
 
 type Appointment = {
   id: string;
@@ -37,13 +38,14 @@ const Index = () => {
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [averageRating, setAverageRating] = useState(0);
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
   const [isRateSummaryOpen, setRateSummaryOpen] = useState(false);
   const [isWelcomePopupOpen, setWelcomePopupOpen] = useState(false);
 
-  const fetchAppointmentsAndReviews = async () => {
+  const fetchClientData = async () => {
     if (!session?.user) return;
     setLoadingAppointments(true);
     
@@ -58,15 +60,29 @@ const Index = () => {
       .select("appointment_id")
       .eq("client_id", session.user.id);
 
-    const [{ data: appointmentsData, error: appointmentsError }, { data: reviewsData, error: reviewsError }] = await Promise.all([appointmentsPromise, reviewsPromise]);
+    const clientRatingsPromise = supabase
+      .from("client_ratings")
+      .select("rating")
+      .eq("client_id", session.user.id);
 
-    if (appointmentsError || reviewsError) {
+    const [
+      { data: appointmentsData, error: appointmentsError }, 
+      { data: reviewsData, error: reviewsError },
+      { data: clientRatingsData, error: clientRatingsError }
+    ] = await Promise.all([appointmentsPromise, reviewsPromise, clientRatingsPromise]);
+
+    if (appointmentsError || reviewsError || clientRatingsError) {
       showError("Erreur lors de la récupération de vos données.");
     } else {
       const fetchedAppointments = appointmentsData as Appointment[];
       const fetchedReviews = reviewsData as Review[];
       setAppointments(fetchedAppointments);
       setReviews(fetchedReviews);
+
+      if (clientRatingsData && clientRatingsData.length > 0) {
+        const avg = clientRatingsData.reduce((sum, r) => sum + r.rating, 0) / clientRatingsData.length;
+        setAverageRating(avg);
+      }
 
       const ratedIds = new Set(fetchedReviews.map(r => r.appointment_id));
       const toRate = fetchedAppointments.filter(app => {
@@ -99,7 +115,7 @@ const Index = () => {
         navigate('/salon/onboarding');
       }
     } else if (profile?.role === 'client') {
-      fetchAppointmentsAndReviews();
+      fetchClientData();
     }
   }, [session, profile, salon, loading, navigate]);
 
@@ -124,7 +140,7 @@ const Index = () => {
       showError("Impossible d'annuler le rendez-vous.");
     } else {
       showSuccess("Rendez-vous annulé.");
-      fetchAppointmentsAndReviews();
+      fetchClientData();
     }
   };
 
@@ -161,6 +177,12 @@ const Index = () => {
         <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Bonjour, {profile?.full_name} !</h1>
+            {averageRating > 0 && (
+              <div className="flex items-center gap-2 mt-2">
+                <StarRating rating={averageRating} readonly />
+                <span className="text-xs text-gray-500">Votre note moyenne des salons</span>
+              </div>
+            )}
             <p className="text-md text-gray-600 mt-1">Bienvenue sur votre espace personnel.</p>
           </div>
           <div className="flex items-center gap-2 mt-4 sm:mt-0">
@@ -247,7 +269,7 @@ const Index = () => {
         onOpenChange={(isOpen) => !isOpen && setRescheduleTarget(null)}
         onRescheduled={() => {
           setRescheduleTarget(null);
-          fetchAppointmentsAndReviews();
+          fetchClientData();
         }}
       />
       <RateAppointmentDialog
@@ -256,7 +278,7 @@ const Index = () => {
         onOpenChange={(isOpen) => !isOpen && setRatingTarget(null)}
         onRated={() => {
           setRatingTarget(null);
-          fetchAppointmentsAndReviews();
+          fetchClientData();
         }}
       />
     </div>

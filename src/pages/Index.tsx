@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { showError, showSuccess } from "@/utils/toast";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { Calendar, Clock, PlusCircle, Scissors, Store, User } from "lucide-react";
+import { Calendar, Clock, PlusCircle, Store, User } from "lucide-react";
 import { RescheduleAppointmentDialog } from "@/components/client/RescheduleAppointmentDialog";
 import { RateAppointmentDialog } from "@/components/client/RateAppointmentDialog";
+import { AppointmentsToRateDialog } from "@/components/client/AppointmentsToRateDialog";
 
 type Appointment = {
   id: string;
@@ -38,6 +39,7 @@ const Index = () => {
   const [loadingAppointments, setLoadingAppointments] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState<Appointment | null>(null);
   const [ratingTarget, setRatingTarget] = useState<Appointment | null>(null);
+  const [isRateSummaryOpen, setRateSummaryOpen] = useState(false);
 
   const fetchAppointmentsAndReviews = async () => {
     if (!session?.user) return;
@@ -59,8 +61,23 @@ const Index = () => {
     if (appointmentsError || reviewsError) {
       showError("Erreur lors de la récupération de vos données.");
     } else {
-      setAppointments(appointmentsData as Appointment[]);
-      setReviews(reviewsData as Review[]);
+      const fetchedAppointments = appointmentsData as Appointment[];
+      const fetchedReviews = reviewsData as Review[];
+      setAppointments(fetchedAppointments);
+      setReviews(fetchedReviews);
+
+      const ratedIds = new Set(fetchedReviews.map(r => r.appointment_id));
+      const toRate = fetchedAppointments.filter(app => {
+        if (app.status !== 'completed' || ratedIds.has(app.id) || !app.completed_at) {
+          return false;
+        }
+        const deadline = new Date(new Date(app.completed_at).getTime() + 24 * 60 * 60 * 1000);
+        return new Date() <= deadline;
+      });
+
+      if (toRate.length > 0) {
+        setRateSummaryOpen(true);
+      }
     }
     setLoadingAppointments(false);
   };
@@ -139,28 +156,6 @@ const Index = () => {
         </header>
 
         <main className="space-y-8">
-          {appointmentsToRate.length > 0 && (
-            <Card className="bg-blue-50 border-blue-200">
-              <CardHeader>
-                <CardTitle>Vous avez des rendez-vous à noter !</CardTitle>
-                <CardDescription>Partagez votre expérience pour aider les autres membres.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2">
-                  {appointmentsToRate.map(app => (
-                    <li key={app.id} className="flex justify-between items-center p-2 border-b last:border-b-0">
-                      <div>
-                        <p className="font-medium">{app.services?.name} chez {app.salons?.name}</p>
-                        <p className="text-sm text-gray-500">{format(new Date(app.appointment_time), "d MMMM yyyy", { locale: fr })}</p>
-                      </div>
-                      <Button size="sm" onClick={() => setRatingTarget(app)}>Noter</Button>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-
           <Card>
             <CardHeader><CardTitle>Mes prochains rendez-vous</CardTitle></CardHeader>
             <CardContent>
@@ -225,6 +220,12 @@ const Index = () => {
         </main>
         <MadeWithDyad />
       </div>
+      <AppointmentsToRateDialog
+        open={isRateSummaryOpen}
+        onOpenChange={setRateSummaryOpen}
+        appointments={appointmentsToRate}
+        onSelectAppointment={(app) => setRatingTarget(app)}
+      />
       <RescheduleAppointmentDialog
         appointment={rescheduleTarget}
         open={!!rescheduleTarget}

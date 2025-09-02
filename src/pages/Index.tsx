@@ -1,7 +1,7 @@
 import { MadeWithDyad } from "@/components/made-with-dyad";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
@@ -159,8 +159,14 @@ const Index = () => {
   });
 
   const nonCancelledAppointments = appointments.filter(a => a.status !== 'cancelled' && a.status !== 'cancelled_by_salon');
-  const upcomingAppointments = nonCancelledAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
-  const pastAppointments = nonCancelledAppointments.filter(a => new Date(a.appointment_time) <= new Date());
+  
+  const upcomingAppointments = useMemo(() => {
+    return nonCancelledAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
+  }, [nonCancelledAppointments]);
+
+  const pastAppointments = useMemo(() => {
+    return nonCancelledAppointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status === 'completed');
+  }, [nonCancelledAppointments]);
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">

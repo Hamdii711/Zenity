@@ -200,11 +200,11 @@ const ClientProfile = () => {
   }, [appointments, showCancelled]);
 
   const upcomingAppointments = useMemo(() => {
-    return filteredAppointments.filter(a => new Date(a.appointment_time) > new Date());
+    return filteredAppointments.filter(a => new Date(a.appointment_time) > new Date() && a.status === 'confirmed');
   }, [filteredAppointments]);
 
   const pastAppointments = useMemo(() => {
-    return filteredAppointments.filter(a => new Date(a.appointment_time) <= new Date());
+    return filteredAppointments.filter(a => new Date(a.appointment_time) <= new Date() || a.status === 'completed');
   }, [filteredAppointments]);
 
   const ratedAppointmentIds = new Set(reviews.map(r => r.appointment_id));
